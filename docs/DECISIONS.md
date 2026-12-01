@@ -1,0 +1,133 @@
+# QueueEase — Decision Log
+
+**Project:** QueueEase — Digital Token Generation and Queue Management System  
+**Opened:** 1 December 2026  
+**Authority:** Project owner  
+**Companion documents:** `PROJECT_ANALYSIS.md`, `UML_REQUIREMENTS.md`, `DEVELOPMENT_ROADMAP.md`
+
+---
+
+## Approval record
+
+| Item | Decision |
+|------|----------|
+| Delivery profile | **Option B — Production-ready** |
+| Approved on | 1 December 2026 |
+| Approved by | Project owner |
+| Scope rule | Preserve all requirements derived from the seven original UML diagrams |
+| Priority order | Functional completeness, database integration, authentication, role-based access, queue management, testing, documentation |
+| Deployment interpretation | Deployment Diagram treated as **logical modules**, not physically separate services |
+| Reuse policy | Reuse existing work wherever appropriate |
+| Exclusion rule | No unnecessary features outside the UML requirements |
+| Delivery method | Small, testable stages with regression checks |
+
+---
+
+## Decision details
+
+### D-1 — Primary goal
+
+**Decision:** Production-ready completion of the existing UML scope.
+
+**Consequence:** Phase 1–4 and Phase 7 of `DEVELOPMENT_ROADMAP.md` are in scope. Optional product expansion (Phase 6) is **not** approved.
+
+### D-2 — Deployment Diagram fidelity
+
+**Decision:** The deployment diagram is satisfied through **logical modules** inside the existing modular monolith.
+
+**Consequence:**
+
+- One Node.js application process contains authentication, token/queue, counter, reporting and notification modules.
+- MySQL remains the single source of truth.
+- A reverse proxy may terminate TLS in hosted environments.
+- No microservice split, service mesh or separate notification gateway is required.
+- `docs/DEPLOYMENT_MAPPING.md` will document the mapping and deviations.
+
+### D-3 — Collaboration Diagram
+
+**Decision:** Not required for implementation. The seven supplied diagrams are the design baseline.
+
+**Consequence:** No collaboration diagram is invented. If the university rubric later requires one, it must be derived from the supplied Sequence + Component diagrams and clearly labelled as derived.
+
+### D-4 — Token states
+
+**Decision:** Keep exactly five states:
+
+`WAITING`, `CALLED`, `COMPLETED`, `CANCELLED`, `SKIPPED`
+
+**Consequence:** No `SERVING`, `NO_SHOW` or other state is added. Existing transition rules and audit history remain authoritative.
+
+### D-5 — Admin call-next
+
+**Decision:** Calling the next token remains a **staff counter operation**. Admin queue control (open/pause/close, token oversight, cancellation) remains as implemented.
+
+**Consequence:** This is recorded as a least-privilege refinement of the single UML `Admin (Staff)` actor, not a new UML actor. No admin call-next endpoint is added unless a later rubric review requires it.
+
+### D-6 — Notifications
+
+**Decision:** In-app notifications delivered over Socket.IO remain the core implementation.
+
+**Consequence:** No SMS, e-mail, WhatsApp or push gateway is added. An external adapter remains an unapproved future option.
+
+### D-7 — Mobile and web
+
+**Decision:** The responsive web application is the supported client.
+
+**Consequence:** No native mobile app or PWA is added in this scope. The deployment diagram’s mobile artifact is mapped to the responsive web client.
+
+### D-8 — Change policy
+
+**Decision:** Existing application files may be modified when a phase explicitly requires it, provided that:
+
+1. the change is covered by tests;
+2. the full regression suite passes;
+3. documentation is updated in the same change;
+4. the change has a rollback or restore path.
+
+### D-9 — Deployment target
+
+**Decision:** Local demonstration first, followed by a single hosted instance when release readiness is complete.
+
+**Consequence:** TLS termination, secret management, backups and rate limiting are handled at the hosting/reverse-proxy layer. The application must remain runnable locally without cloud dependencies.
+
+### D-10 — Optional features
+
+**Decision:** Appointments, payments, multi-tenant organisations, kiosk/QR, native mobile, internationalisation and external notification providers are **out of scope**.
+
+**Consequence:** They are not started, scaffolded or implied by this approval.
+
+---
+
+## Scope guardrails
+
+1. The seven UML diagrams remain the source of truth for functional requirements.
+2. Supporting engineering work is allowed only when it protects or verifies those requirements.
+3. No new actor, token state, use case or deployment node is invented.
+4. The existing 36-test baseline must remain green.
+5. The five-state lifecycle and database invariants are not weakened.
+6. Every phase ends with evidence: test output, build output, migration check or documented decision.
+
+---
+
+## Phase status
+
+| Phase | Status |
+|-------|--------|
+| 0 — Approval and baseline freeze | In progress |
+| 1 — Verification harness and CI | Not started |
+| 2 — Data and deployment reproducibility | Not started |
+| 3 — Session security and revocation | Not started |
+| 4 — Browser E2E, accessibility and performance | Not started |
+| 5 — UML and deliverable alignment | Not started |
+| 7 — Release readiness | Not started |
+| 6 — Optional expansion | **Not approved** |
+
+Status is updated at the end of each phase.
+
+---
+
+## Change history
+
+| Date | Change |
+|------|--------|
+| 1 Dec 2026 | Approval recorded for Option B; decisions D-1 to D-10 established. |
