@@ -112,6 +112,8 @@ JWT_EXPIRES_IN=8h
 BCRYPT_ROUNDS=10
 ```
 
+> The example uses MySQL port `3306`. If your local MySQL instance listens on `3307` (as this workspace does), set `DB_PORT=3307`.
+
 Generate a JWT secret:
 
 ```bash

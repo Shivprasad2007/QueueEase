@@ -13,5 +13,12 @@ export default defineConfig({
     globalSetup: ['./test/globalSetup.js'],
     include: ['test/**/*.test.js'],
     reporters: ['default'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.js'],
+      exclude: ['src/server.js'],
+    },
   },
 });

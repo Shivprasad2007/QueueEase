@@ -113,8 +113,8 @@
 
 | Phase | Status |
 |-------|--------|
-| 0 — Approval and baseline freeze | In progress |
-| 1 — Verification harness and CI | Not started |
+| 0 — Approval and baseline freeze | **Complete** — docs committed, baseline tagged `v1.0.0-baseline-36-tests` |
+| 1 — Verification harness and CI | **Complete** — lint, coverage, `verify` script and CI workflow added |
 | 2 — Data and deployment reproducibility | Not started |
 | 3 — Session security and revocation | Not started |
 | 4 — Browser E2E, accessibility and performance | Not started |
@@ -126,8 +126,24 @@ Status is updated at the end of each phase.
 
 ---
 
+## Phase 1 evidence
+
+| Check | Result |
+|-------|--------|
+| `npm run lint` | Passed with 0 errors and 14 documented warnings (unused values/hook dependencies) |
+| `npm test` | Passed, 36/36 tests |
+| `npm run test:coverage` | Passed, 36/36 tests; 89.33% line coverage |
+| `npm run build` | Passed, 2,137 modules |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `npm run verify` | Passed end-to-end |
+
+CI runs Node 22 and Node 24 against a MySQL 8.4 service container.
+
+---
+
 ## Change history
 
 | Date | Change |
 |------|--------|
 | 1 Dec 2026 | Approval recorded for Option B; decisions D-1 to D-10 established. |
+| 1 Dec 2026 | Phase 0 complete: baseline tagged. Phase 1 complete: lint, coverage, verification script and CI added. |

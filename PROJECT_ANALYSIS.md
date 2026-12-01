@@ -3,7 +3,7 @@
 **Project:** QueueEase — Digital Token Generation and Queue Management System  
 **Analysis date:** 1 December 2026  
 **Prepared by:** Main software architect / developer  
-**Status:** Analysis complete. No new application code has been written. Awaiting approval before implementation.
+**Status:** Analysis complete. Approved for Option B (Production-ready) on 1 December 2026; see `docs/DECISIONS.md`. Implementation proceeds in phased, testable stages.
 
 ---
 

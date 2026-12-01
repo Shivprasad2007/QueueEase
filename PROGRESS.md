@@ -3,7 +3,7 @@
 ## Project Audit (as of 2026-11-30)
 
 ### Overall status
-Implementation is complete for the VTU course scope. All 36 integration tests pass; production client build succeeds; database schema/seed load cleanly.
+Implementation is complete for the VTU course scope. All 36 integration tests pass; production client build succeeds; database schema/seed load cleanly. Option B (Production-ready) is approved; Phase 0 (baseline freeze) and Phase 1 (verification harness/CI) are complete.
 
 ### Verified status
 - Backend: Complete. Express + Socket.IO, JWT auth, RBAC, Zod validation, MySQL transactions/row locking.
@@ -46,8 +46,16 @@ Complete; `npm run build` succeeds (2137 modules).
 ### Testing status
 36 integration tests passing; no browser E2E or load tests.
 
+## Phase 1 completed (1 December 2026)
+- Added ESLint 10 flat config for server and client (`eslint.config.js`).
+- Added `npm run lint`, `npm run test:coverage` and `npm run verify`.
+- Added Vitest V8 coverage reporting (current baseline: 89.33% lines).
+- Added GitHub Actions CI for Node 22/24 with a MySQL 8.4 service.
+- Documented MySQL port 3306 vs local 3307.
+- Verified: lint 0 errors, 36/36 tests, production build, 0 production vulnerabilities.
+
 ## Exact next development task
-No blocking bug. Next task: implement Phase 1 production-readiness item 1 — refresh-token rotation with HttpOnly cookies and device revocation, including backend token store, rotation endpoint, middleware update, and frontend auth-context changes, while preserving existing 36 tests.
+No blocking bug. Next task: Phase 2 — add a versioned SQL migration runner, baseline migration, demo/minimal seed split, Docker Compose, reverse-proxy sample, graceful shutdown/readiness check, and backup/restore runbook. Preserve the 36-test regression gate.
 
 ## Notes
 - Preserve all existing files; do not overwrite without inspection.

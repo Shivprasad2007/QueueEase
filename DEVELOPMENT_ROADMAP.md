@@ -2,7 +2,8 @@
 
 **Project:** QueueEase — Digital Token Generation and Queue Management System  
 **Prepared:** 1 December 2026  
-**Status:** **Proposed. No implementation has started. Approval required.**  
+**Status:** **Approved — Option B (Production-ready). Implementation in progress.**  
+**Approval record:** `docs/DECISIONS.md`  
 **Companion documents:** `PROJECT_ANALYSIS.md` (what exists) · `UML_REQUIREMENTS.md` (what the diagrams require)
 
 ---
@@ -694,4 +695,4 @@ The recommended sequence is:
 
 This protects the working system, closes the real engineering gaps, and keeps every optional product idea behind an explicit decision.
 
-**Awaiting the owner’s approval before any implementation begins.**
+**Approved for Option B on 1 December 2026.** Phase 0 (baseline freeze) and Phase 1 (verification harness) are complete. Next: Phase 2, data and deployment reproducibility.
