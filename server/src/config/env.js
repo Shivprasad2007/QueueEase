@@ -24,6 +24,10 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('8h'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
+  BUSINESS_TIMEZONE_OFFSET: z
+    .string()
+    .regex(/^[+-]\d{2}:\d{2}$/, 'BUSINESS_TIMEZONE_OFFSET must look like +05:30 or -04:00')
+    .default('+05:30'),
 });
 
 const parsed = schema.safeParse(process.env);

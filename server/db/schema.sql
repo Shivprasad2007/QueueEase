@@ -1,7 +1,8 @@
--- QueueEase database schema
+-- QueueEase database schema (reference snapshot)
 -- MySQL 8.0+ / 8.4 LTS
+-- The executable schema is server/db/migrations/0001_baseline.sql.
+-- Keep this file for readability and review; add a new migration for changes.
 -- The database itself is created by server/scripts/setup-db.js.
--- All timestamps are stored in the server's configured timezone.
 
 SET NAMES utf8mb4;
 

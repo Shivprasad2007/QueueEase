@@ -21,6 +21,26 @@ export async function health(_req, res) {
   }
 }
 
+export async function ready(_req, res) {
+  try {
+    await pool.query('SELECT 1');
+    res.json({
+      success: true,
+      data: {
+        status: 'ready',
+        database: 'connected',
+        uptimeSeconds: Math.round(process.uptime()),
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch {
+    res.status(503).json({
+      success: false,
+      error: { code: 'NOT_READY', message: 'The application is not ready to serve traffic.' },
+    });
+  }
+}
+
 export async function services(_req, res) {
   const items = await getPublicServices();
   res.json({ success: true, data: { services: items } });

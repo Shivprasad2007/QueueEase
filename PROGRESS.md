@@ -3,7 +3,7 @@
 ## Project Audit (as of 2026-11-30)
 
 ### Overall status
-Implementation is complete for the VTU course scope. All 36 integration tests pass; production client build succeeds; database schema/seed load cleanly. Option B (Production-ready) is approved; Phase 0 (baseline freeze) and Phase 1 (verification harness/CI) are complete.
+Implementation is complete for the VTU course scope. All 36 integration tests pass; production client build succeeds; database schema/seed load cleanly. Option B (Production-ready) is approved; Phases 0–2 (baseline freeze, verification harness/CI, data/deployment reproducibility) are complete.
 
 ### Verified status
 - Backend: Complete. Express + Socket.IO, JWT auth, RBAC, Zod validation, MySQL transactions/row locking.
@@ -54,8 +54,20 @@ Complete; `npm run build` succeeds (2137 modules).
 - Documented MySQL port 3306 vs local 3307.
 - Verified: lint 0 errors, 36/36 tests, production build, 0 production vulnerabilities.
 
+## Phase 2 completed (1 December 2026)
+- Added a versioned SQL migration runner with checksum drift detection and advisory locking.
+- Added frozen `0001_baseline.sql`; `schema.sql` is now a reference snapshot.
+- Added `db:migrate`, `db:migrate:status`, `db:setup:minimal` and `db:create-admin`.
+- Added settings-only minimal seed and a production administrator bootstrap that refuses to promote non-admin accounts.
+- Added Dockerfile, Docker Compose stack, reverse-proxy sample, `.dockerignore` and LF script rules.
+- Added `/api/ready`, graceful shutdown, and a configurable business time zone (`BUSINESS_TIMEZONE_OFFSET`).
+- Fixed production `/` to serve the built SPA instead of the API descriptor.
+- Added `docs/09_OPERATIONS.md` (migrations, seeds, backups, restore, rollback, troubleshooting).
+- Verified: 36/36 tests, production build, lint 0 errors, production SPA smoke test, scratch minimal seed + admin bootstrap.
+- Docker runtime remains unverified because Docker is not installed locally.
+
 ## Exact next development task
-No blocking bug. Next task: Phase 2 — add a versioned SQL migration runner, baseline migration, demo/minimal seed split, Docker Compose, reverse-proxy sample, graceful shutdown/readiness check, and backup/restore runbook. Preserve the 36-test regression gate.
+No blocking bug. Next task: Phase 3 — add refresh-token rotation with HttpOnly cookies and device/session revocation, behind a compatibility flag, while preserving the existing 36 tests and legacy bearer login during the transition.
 
 ## Notes
 - Preserve all existing files; do not overwrite without inspection.

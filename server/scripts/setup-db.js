@@ -2,9 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
 import { env, serverRoot } from '../src/config/env.js';
+import { runMigrations } from '../src/db/migrations.js';
 
 const reset = process.argv.includes('--reset');
 const skipSeed = process.argv.includes('--no-seed');
+const minimalSeed = process.argv.includes('--minimal');
 const dbName = env.DB_NAME;
 const adminUser = env.DB_ADMIN_USER || env.DB_USER;
 const adminPassword = env.DB_ADMIN_PASSWORD ?? env.DB_PASSWORD;
@@ -16,6 +18,7 @@ async function main() {
     user: adminUser,
     password: adminPassword,
     multipleStatements: true,
+    allowPublicKeyRetrieval: true,
   });
 
   try {
@@ -41,14 +44,18 @@ async function main() {
 
     await connection.changeUser({ database: dbName });
 
-    const schema = await fs.readFile(path.join(serverRoot, 'db', 'schema.sql'), 'utf8');
-    await connection.query(schema);
-    console.log('Applied db/schema.sql.');
+    const migrationResult = await runMigrations(connection);
+    console.log(
+      migrationResult.applied.length
+        ? `Applied ${migrationResult.applied.length} pending migration(s).`
+        : 'Database migrations are up to date.',
+    );
 
     if (!skipSeed) {
-      const seed = await fs.readFile(path.join(serverRoot, 'db', 'seed.sql'), 'utf8');
+      const seedFile = minimalSeed ? 'seed.minimal.sql' : 'seed.sql';
+      const seed = await fs.readFile(path.join(serverRoot, 'db', seedFile), 'utf8');
       await connection.query(seed);
-      console.log('Applied db/seed.sql.');
+      console.log(`Applied db/${seedFile}.`);
     }
 
     const [tables] = await connection.query(

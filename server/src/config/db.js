@@ -17,6 +17,16 @@ export const pool = mysql.createPool({
   namedPlaceholders: false,
 });
 
+// Make CURDATE()/NOW() follow the configured business time zone instead of the
+// MySQL host's local time. This keeps "today's queue" deterministic across hosts.
+pool.on('connection', (connection) => {
+  connection.query('SET time_zone = ?', [env.BUSINESS_TIMEZONE_OFFSET], (error) => {
+    if (error) {
+      console.error(`Could not set MySQL session time zone: ${error.message}`);
+    }
+  });
+});
+
 export async function query(sql, params = []) {
   const [rows] = await pool.query(sql, params);
   return rows;

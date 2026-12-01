@@ -115,7 +115,7 @@
 |-------|--------|
 | 0 — Approval and baseline freeze | **Complete** — docs committed, baseline tagged `v1.0.0-baseline-36-tests` |
 | 1 — Verification harness and CI | **Complete** — lint, coverage, `verify` script and CI workflow added |
-| 2 — Data and deployment reproducibility | Not started |
+| 2 — Data and deployment reproducibility | **Complete** — migrations, seed profiles, admin bootstrap, Docker assets, readiness and time-zone policy |
 | 3 — Session security and revocation | Not started |
 | 4 — Browser E2E, accessibility and performance | Not started |
 | 5 — UML and deliverable alignment | Not started |
@@ -141,9 +141,26 @@ CI runs Node 22 and Node 24 against a MySQL 8.4 service container.
 
 ---
 
+## Phase 2 evidence
+
+| Check | Result |
+|-------|--------|
+| Versioned migration runner | Added; checksum drift detection, `GET_LOCK`, status/dry-run |
+| Baseline migration adoption | Applied to the existing development database |
+| Fresh database path | `npm test` drops, migrates, seeds and passes 36/36 tests |
+| Minimal seed + admin bootstrap | Verified on an isolated scratch database |
+| Session time zone | Verified `@@session.time_zone = +05:30` across pooled connections |
+| Production SPA serving | Verified `/` and `/login` return the built SPA; `/api/ready` returns 200 |
+| Docker Compose YAML | Passed YAML validation |
+| Docker image runtime | **Not verified** — Docker is not installed on this machine |
+| Backup/restore drill | Documented in `docs/09_OPERATIONS.md`; execute before release |
+
+---
+
 ## Change history
 
 | Date | Change |
 |------|--------|
 | 1 Dec 2026 | Approval recorded for Option B; decisions D-1 to D-10 established. |
 | 1 Dec 2026 | Phase 0 complete: baseline tagged. Phase 1 complete: lint, coverage, verification script and CI added. |
+| 1 Dec 2026 | Phase 2 complete: migrations, seed profiles, admin bootstrap, containers, readiness, business time zone and operations guide added. Fixed production `/` route to serve the SPA. |

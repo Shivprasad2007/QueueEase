@@ -695,4 +695,4 @@ The recommended sequence is:
 
 This protects the working system, closes the real engineering gaps, and keeps every optional product idea behind an explicit decision.
 
-**Approved for Option B on 1 December 2026.** Phase 0 (baseline freeze) and Phase 1 (verification harness) are complete. Next: Phase 2, data and deployment reproducibility.
+**Approved for Option B on 1 December 2026.** Phases 0–2 (baseline freeze, verification harness, data/deployment reproducibility) are complete. Next: Phase 3, session security and revocation.

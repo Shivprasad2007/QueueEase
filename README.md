@@ -47,9 +47,13 @@ QueueEase/
 │   │   └── pages/              Public, customer, staff, admin, shared pages
 │   └── vite.config.js          Dev proxy (/api, /socket.io) + chunk splitting
 ├── server/
-│   ├── db/schema.sql           Relational schema (9 tables)
-│   ├── db/seed.sql             Demonstration users, services, counters, settings
-│   ├── scripts/setup-db.js     Creates/updates the database, applies schema + seed
+│   ├── db/schema.sql           Reference schema snapshot (9 domain tables)
+│   ├── db/migrations/          Executable, versioned SQL migrations
+│   ├── db/seed.sql             Demo users, services, counters, settings
+│   ├── db/seed.minimal.sql     Minimal settings-only seed for real deployments
+│   ├── scripts/migrate.js      Applies and reports migrations
+│   ├── scripts/create-admin.js Bootstraps a production administrator
+│   ├── scripts/setup-db.js     Creates/updates the database, migrates, seeds
 │   ├── src/
 │   │   ├── config/             Environment validation, MySQL pool
 │   │   ├── controllers/        HTTP request/response adapters
@@ -110,6 +114,7 @@ DB_ADMIN_PASSWORD=<your-mysql-root-password>
 JWT_SECRET=<at-least-32-random-characters>
 JWT_EXPIRES_IN=8h
 BCRYPT_ROUNDS=10
+BUSINESS_TIMEZONE_OFFSET=+05:30
 ```
 
 > The example uses MySQL port `3306`. If your local MySQL instance listens on `3307` (as this workspace does), set `DB_PORT=3307`.
@@ -125,8 +130,21 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ### 4.3 Create the database
 
 ```bash
-npm run db:setup          # create database if missing, apply schema + seed
-npm run db:reset          # destructive: drop, recreate, schema + seed
+npm run db:setup          # create database if missing, migrate, apply demo seed
+npm run db:setup:minimal  # migrate, then settings-only seed (no demo accounts)
+npm run db:reset          # destructive: drop, recreate, migrate, demo seed
+npm run db:migrate        # apply pending migrations to an existing database
+npm run db:migrate:status # show applied / pending / drifted migrations
+npm run db:create-admin   # bootstrap an ADMIN from ADMIN_EMAIL/ADMIN_PASSWORD
+```
+
+Migrations live in `server/db/migrations`. `schema.sql` is a readable reference snapshot; never edit an applied migration.
+
+For a non-demo database:
+
+```bash
+npm run db:setup:minimal
+ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD='at-least-12-characters' npm run db:create-admin
 ```
 
 For a non-root MySQL account, create it first and grant access:
@@ -148,6 +166,7 @@ npm run dev
 - Web application: <http://localhost:5173>
 - REST API: <http://localhost:4000>
 - Health check: <http://localhost:4000/api/health>
+- Readiness check: <http://localhost:4000/api/ready>
 
 The Vite dev server proxies `/api` and `/socket.io` to port 4000, so the browser uses a single origin.
 
@@ -159,6 +178,18 @@ NODE_ENV=production npm start
 ```
 
 In production mode the Express server serves `client/dist` and falls back to `index.html` for client-side routes, while keeping `/api` and `/socket.io` on the backend.
+
+### 4.6 Docker Compose
+
+```bash
+cp deploy/.env.example .env
+# edit .env: set strong passwords and JWT_SECRET
+docker compose up --build
+```
+
+Open <http://localhost:4000>. MySQL is exposed on host port `3307`. The demo stack migrates and seeds on first start. For a production-style stack, set `RUN_DB_SETUP=false` and `SEED_PROFILE=minimal`, then run migrations and `db:create-admin` explicitly.
+
+See [docs/09_OPERATIONS.md](docs/09_OPERATIONS.md) for migrations, backups, restore drills, rollback and reverse-proxy notes.
 
 ---
 
@@ -205,7 +236,10 @@ Only the five states approved by the UML class diagram and state chart are used:
 ## 7. Testing
 
 ```bash
-npm test
+npm run lint          # ESLint 10, server + client
+npm test              # 36 integration tests against MySQL
+npm run test:coverage # V8 coverage report
+npm run verify        # lint + tests + production build + dependency audit
 ```
 
 The suite resets a dedicated MySQL database (`queueease_test`) through `server/test/globalSetup.js`, then runs:

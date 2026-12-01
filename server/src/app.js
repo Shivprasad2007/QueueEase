@@ -13,7 +13,7 @@ import staffRoutes from './routes/staff.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { asyncHandler } from './utils/http.js';
-import { health } from './controllers/public.controller.js';
+import { health, ready } from './controllers/public.controller.js';
 
 export function createApp() {
   const app = express();
@@ -56,18 +56,23 @@ export function createApp() {
     );
   }
 
-  app.get('/', (_req, res) => {
-    res.json({
-      success: true,
-      data: {
-        name: 'QueueEase API',
-        version: '1.0.0',
-        documentation: '/api/health',
-      },
+  // In production the SPA owns "/", so only expose the API descriptor in
+  // development and test environments.
+  if (!env.isProduction) {
+    app.get('/', (_req, res) => {
+      res.json({
+        success: true,
+        data: {
+          name: 'QueueEase API',
+          version: '1.0.0',
+          documentation: '/api/health',
+        },
+      });
     });
-  });
+  }
 
   app.get('/api/health', asyncHandler(health));
+  app.get('/api/ready', asyncHandler(ready));
   app.use('/api/public', publicRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/customer', customerRoutes);

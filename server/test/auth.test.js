@@ -18,6 +18,9 @@ describe('Authentication, identity and role security', () => {
     const health = await api.get('/api/health').expect(200);
     expect(health.body.data).toMatchObject({ status: 'ok', database: 'connected' });
 
+    const ready = await api.get('/api/ready').expect(200);
+    expect(ready.body.data).toMatchObject({ status: 'ready', database: 'connected' });
+
     const config = await api.get('/api/public/config').expect(200);
     expect(config.body.data.config).toHaveProperty('system_name');
     expect(config.body.data.config).toHaveProperty('queue_refresh_seconds');

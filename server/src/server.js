@@ -12,14 +12,30 @@ server.listen(env.PORT, () => {
   console.log(`QueueEase API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
+let shuttingDown = false;
+
 async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   console.log(`\n${signal} received. Shutting down QueueEase…`);
-  io.close();
-  server.close(async () => {
+  const forceTimer = setTimeout(() => {
+    console.error('Graceful shutdown timed out; forcing exit.');
+    process.exit(1);
+  }, 10_000);
+  forceTimer.unref();
+
+  try {
+    // Socket.IO closes its attached HTTP server after disconnecting clients.
+    await io.close();
     await closePool();
+    clearTimeout(forceTimer);
+    console.log('Shutdown complete.');
     process.exit(0);
-  });
-  setTimeout(() => process.exit(1), 10_000).unref();
+  } catch (error) {
+    console.error('Shutdown failed:', error.message);
+    process.exit(1);
+  }
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));

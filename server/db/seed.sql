@@ -1,6 +1,7 @@
--- QueueEase demonstration seed data
+-- QueueEase demonstration seed data (demo profile)
 -- These are intentionally public demo credentials for an academic project.
 -- Change or remove them before any real deployment.
+-- For a non-demo database use seed.minimal.sql plus scripts/create-admin.js.
 
 INSERT INTO users (name, email, password_hash, phone, role, is_active) VALUES
   ('System Administrator', 'admin@queueease.local', '$2a$10$hHTST8o/.uF0GQcW5OeW5ek3yog1v6a89wQU/oVES/PD65ALvcAcW', '+91 90000 00001', 'ADMIN', 1),
