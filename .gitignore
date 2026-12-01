@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.test
+.env.local
+.env.*.local
+*.log
+coverage/
+.vscode/
+.DS_Store
+server/uploads/

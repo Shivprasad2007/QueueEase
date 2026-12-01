@@ -1,0 +1,68 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import mysql from 'mysql2/promise';
+import { env, serverRoot } from '../src/config/env.js';
+
+const reset = process.argv.includes('--reset');
+const skipSeed = process.argv.includes('--no-seed');
+const dbName = env.DB_NAME;
+const adminUser = env.DB_ADMIN_USER || env.DB_USER;
+const adminPassword = env.DB_ADMIN_PASSWORD ?? env.DB_PASSWORD;
+
+async function main() {
+  const connection = await mysql.createConnection({
+    host: env.DB_HOST,
+    port: env.DB_PORT,
+    user: adminUser,
+    password: adminPassword,
+    multipleStatements: true,
+  });
+
+  try {
+    if (reset) {
+      await connection.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
+      console.log(`Dropped database ${dbName}.`);
+    }
+
+    await connection.query(
+      `CREATE DATABASE IF NOT EXISTS \`${dbName}\`
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`,
+    );
+
+    if (adminUser !== env.DB_USER) {
+      const userLiteral = mysql.escape(env.DB_USER);
+      const passLiteral = mysql.escape(env.DB_PASSWORD);
+      await connection.query(`CREATE USER IF NOT EXISTS ${userLiteral}@'%' IDENTIFIED BY ${passLiteral}`);
+      await connection.query(`ALTER USER ${userLiteral}@'%' IDENTIFIED BY ${passLiteral}`);
+      await connection.query(`GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO ${userLiteral}@'%'`);
+      await connection.query('FLUSH PRIVILEGES');
+      console.log(`Ensured database user ${env.DB_USER} can access ${dbName}.`);
+    }
+
+    await connection.changeUser({ database: dbName });
+
+    const schema = await fs.readFile(path.join(serverRoot, 'db', 'schema.sql'), 'utf8');
+    await connection.query(schema);
+    console.log('Applied db/schema.sql.');
+
+    if (!skipSeed) {
+      const seed = await fs.readFile(path.join(serverRoot, 'db', 'seed.sql'), 'utf8');
+      await connection.query(seed);
+      console.log('Applied db/seed.sql.');
+    }
+
+    const [tables] = await connection.query(
+      `SELECT COUNT(*) AS count FROM information_schema.tables
+       WHERE table_schema = ? AND table_type = 'BASE TABLE'`,
+      [dbName],
+    );
+    console.log(`QueueEase database "${dbName}" is ready (${tables[0].count} tables).`);
+  } finally {
+    await connection.end();
+  }
+}
+
+main().catch((error) => {
+  console.error('Database setup failed:', error.message);
+  process.exitCode = 1;
+});
