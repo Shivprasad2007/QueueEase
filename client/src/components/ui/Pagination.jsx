@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/format.js';
 
-export default function Pagination({ page = 1, totalPages = 1, total, limit, onChange, className }) {
+export default function Pagination({ page = 1, totalPages = 1, total, onChange, className }) {
   if (!totalPages || totalPages <= 1) {
     return total !== undefined ? (
       <p className={cn('text-xs text-ink-soft', className)}>

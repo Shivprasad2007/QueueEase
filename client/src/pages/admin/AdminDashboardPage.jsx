@@ -52,54 +52,6 @@ export default function AdminDashboardPage() {
   const queues = data?.queues || [];
   const recentTokens = data?.recentTokens || [];
 
-  const queueColumns = [
-    {
-      key: 'service',
-      label: 'Service',
-      render: (row) => (
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-[10px] font-bold text-navy-800">
-            {row.prefix}
-          </span>
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">{row.serviceName}</p>
-            <p className="text-[11px] text-ink-soft">{row.totalCounters} counters</p>
-          </div>
-        </div>
-      ),
-    },
-    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-    {
-      key: 'waiting',
-      label: 'Waiting',
-      render: (row) => <span className="font-semibold text-ink">{row.waitingCount}</span>,
-    },
-    {
-      key: 'serving',
-      label: 'Now serving',
-      render: (row) => <span className="text-[13px] text-ink-muted">{row.nowServing || '—'}</span>,
-    },
-    {
-      key: 'completed',
-      label: 'Completed',
-      render: (row) => <span className="text-[13px] text-ink-muted">{row.completedToday}</span>,
-    },
-    {
-      key: 'actions',
-      label: '',
-      headerClassName: 'text-right',
-      className: 'text-right',
-      render: (row) => (
-        <Link
-          to="/app/admin/queues"
-          className="text-xs font-semibold text-royal-700 hover:text-royal-800"
-        >
-          Manage
-        </Link>
-      ),
-    },
-  ];
-
   const tokenColumns = [
     {
       key: 'token',

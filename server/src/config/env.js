@@ -22,7 +22,12 @@ const schema = z.object({
   DB_ADMIN_USER: z.string().optional(),
   DB_ADMIN_PASSWORD: z.string().optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  JWT_EXPIRES_IN: z.string().default('8h'),
+  // Deprecated alias: prefer ACCESS_TOKEN_TTL. Kept so existing deployments do
+  // not fail validation after upgrading.
+  JWT_EXPIRES_IN: z.string().optional(),
+  ACCESS_TOKEN_TTL: z.string().default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
   BUSINESS_TIMEZONE_OFFSET: z
     .string()
@@ -41,4 +46,9 @@ export const env = {
   ...parsed.data,
   isTest: parsed.data.NODE_ENV === 'test',
   isProduction: parsed.data.NODE_ENV === 'production',
+  // Default to Secure cookies in production. COOKIE_SECURE=false allows a
+  // local HTTP smoke test of a production build; never use it on a real host.
+  cookieSecure: parsed.data.COOKIE_SECURE
+    ? parsed.data.COOKIE_SECURE === 'true'
+    : parsed.data.NODE_ENV === 'production',
 };

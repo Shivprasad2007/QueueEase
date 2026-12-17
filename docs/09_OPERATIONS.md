@@ -52,7 +52,7 @@ npm run dev
 
 ### 3.2 Rules
 
-1. `server/db/migrations/0001_baseline.sql` is **frozen**. Never edit it after it has been applied.
+1. `server/db/migrations/0001_baseline.sql` and `0002_refresh_tokens.sql` are **frozen**. Never edit an applied migration.
 2. Every schema change is a new file named `NNNN_short_description.sql`.
 3. The runner stores a SHA-256 checksum in `schema_migrations`. A changed applied file is reported as drift and blocks migration.
 4. MySQL DDL auto-commits. A failed migration can leave partial changes, so:
@@ -219,6 +219,63 @@ SELECT @@session.time_zone, CURDATE(), NOW();
 
 Expected: the configured offset and the business date.
 
+### 8.1 Session security and revocation
+
+The application uses short-lived access tokens plus rotating refresh tokens.
+
+| Credential | Storage | Lifetime | Notes |
+|------------|---------|----------|-------|
+| Access token (JWT) | Browser memory only | `ACCESS_TOKEN_TTL` (default 15m) | Sent as `Authorization: Bearer …`; never persisted to `localStorage` |
+| Refresh token | `HttpOnly` cookie `qe_refresh` | `REFRESH_TOKEN_TTL_DAYS` (default 30d) | `SameSite=Lax`, `Path=/api/auth`, `Secure` in production; stored only as a SHA-256 hash |
+
+Each login creates a **session family** in `refresh_tokens`. Every refresh
+revokes the presented token and issues its replacement in the same family.
+Presenting a revoked token is treated as reuse: the entire family is revoked and
+the request is rejected.
+
+Relevant endpoints:
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /api/auth/refresh` | Rotate the refresh cookie and return a new access token |
+| `POST /api/auth/logout` | Revoke the current family and clear the cookie |
+| `POST /api/auth/logout-all` | Revoke every family for the signed-in user |
+| `GET /api/auth/sessions` | List active device sessions (marks the current one) |
+| `DELETE /api/auth/sessions` | Revoke all other devices |
+| `DELETE /api/auth/sessions/:familyId` | Revoke one device session |
+
+Security properties:
+
+- The refresh token is never returned in JSON and cannot be read by JavaScript.
+- Cookie-backed endpoints enforce an `Origin` allow-list (`CLIENT_ORIGIN` or the
+  same host) as CSRF defence, in addition to `SameSite=Lax`.
+- A password change revokes every other session.
+- Access tokens carry a `sid` claim. Revoking a family invalidates its access
+  tokens immediately, not only when the JWT expires.
+- Tokens issued before session tracking (no `sid`) remain valid until they
+  expire, which keeps an upgrade from signing everyone out abruptly.
+
+Operational tasks:
+
+```sql
+-- Inspect a user's active sessions
+SELECT family_id, user_agent, ip_address, created_at, last_used_at, expires_at
+FROM refresh_tokens
+WHERE user_id = ? AND revoked_at IS NULL AND expires_at > NOW();
+
+-- Incident response: revoke every session for a user
+UPDATE refresh_tokens SET revoked_at = NOW()
+WHERE user_id = ? AND revoked_at IS NULL;
+
+-- Housekeeping: remove rows that expired or were revoked long ago
+DELETE FROM refresh_tokens
+WHERE (expires_at < DATE_SUB(NOW(), INTERVAL 30 DAY))
+   OR (revoked_at IS NOT NULL AND revoked_at < DATE_SUB(NOW(), INTERVAL 30 DAY));
+```
+
+Take a backup before running bulk revocation or cleanup. The session table is
+included in normal logical backups.
+
 ---
 
 ## 9. Backup and restore
@@ -250,7 +307,7 @@ Never restore directly over production first.
 
 ```bash
 mysql -h 127.0.0.1 -P 3307 -u root -p -e \
-  'CREATE DATABASE queueease_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;'
+  'CREATE DATABASE queueease_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
 
 mysql -h 127.0.0.1 -P 3307 -u root -p queueease_restore_test < backups/queueease.sql
 ```
@@ -264,7 +321,7 @@ A backup is not verified until a restore succeeds. Record:
 - backup timestamp and size;
 - restore target;
 - table count;
-- row counts for `users`, `services`, `tokens` and `system_settings`;
+- row counts for `users`, `services`, `tokens`, `refresh_tokens` and `system_settings`;
 - `schema_migrations` versions;
 - application `/api/ready` result.
 
@@ -305,6 +362,8 @@ Never edit an applied migration to “roll back”. Add a new migration or resto
 |------|--------|
 | Migration runner on fresh test database | Verified by `npm test` (drop -> migrate -> seed -> 36 tests) |
 | Migration adoption on existing development database | Verified (`0001_baseline` recorded) |
+| Refresh-token migration | Verified (`0002_refresh_tokens`; 11 tables on a fresh test database) |
+| Session rotation, reuse detection and revocation | Verified by 8 integration tests in `server/test/session.test.js` |
 | Minimal seed + admin bootstrap | Verified on a scratch database |
 | Session business time zone | Verified (`@@session.time_zone = +05:30`) |
 | Production SPA serving | Verified `/` and `/login` return the built client; `/api/ready` returns 200 |

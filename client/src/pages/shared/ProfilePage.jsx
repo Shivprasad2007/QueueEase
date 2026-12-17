@@ -1,13 +1,23 @@
-import { useState } from 'react';
-import { AlertCircle, CheckCircle2, KeyRound, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, KeyRound, Laptop, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { Alert, Avatar, PageHeader } from '../../components/ui/Common.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { getErrorMessage, getFieldErrors } from '../../lib/api.js';
+import { api, getErrorMessage, getFieldErrors } from '../../lib/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime, roleLabel } from '../../lib/format.js';
+
+function describeDevice(userAgent) {
+  if (!userAgent) return 'Unknown device';
+  if (/mobile/i.test(userAgent)) return 'Mobile browser';
+  if (/edg\//i.test(userAgent)) return 'Microsoft Edge';
+  if (/firefox\//i.test(userAgent)) return 'Mozilla Firefox';
+  if (/chrome\//i.test(userAgent)) return 'Google Chrome';
+  if (/safari\//i.test(userAgent)) return 'Safari';
+  return userAgent.slice(0, 60);
+}
 
 export default function ProfilePage() {
   const { user, updateProfile, changePassword } = useAuth();
@@ -29,6 +39,28 @@ export default function ProfilePage() {
   const [passwordErrors, setPasswordErrors] = useState({});
   const [passwordMessage, setPasswordMessage] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsError, setSessionsError] = useState('');
+  const [revokingSession, setRevokingSession] = useState('');
+
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsError('');
+    try {
+      const response = await api.get('/auth/sessions');
+      setSessions(response.data.data.sessions || []);
+    } catch (error) {
+      setSessionsError(getErrorMessage(error, 'Unable to load your active sessions.'));
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
   function updateProfileField(field, value) {
     setProfile((current) => ({ ...current, [field]: value }));
@@ -95,13 +127,42 @@ export default function ProfilePage() {
         newPassword: passwords.newPassword,
       });
       setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      setPasswordMessage('Your password has been changed. Use the new password next time you sign in.');
-      toast.success('Password changed', 'Your account is secured with the new password.');
+      setPasswordMessage(
+        'Your password has been changed and other devices were signed out. Use the new password next time you sign in.',
+      );
+      toast.success('Password changed', 'Other devices were signed out to protect your account.');
+      loadSessions();
     } catch (error) {
       setPasswordMessage(getErrorMessage(error, 'Unable to change your password.'));
       setPasswordErrors(getFieldErrors(error));
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  async function handleRevokeSession(sessionId) {
+    setRevokingSession(sessionId);
+    try {
+      await api.delete(`/auth/sessions/${sessionId}`);
+      toast.success('Session revoked', 'That device has been signed out.');
+      await loadSessions();
+    } catch (error) {
+      toast.error('Could not revoke session', getErrorMessage(error));
+    } finally {
+      setRevokingSession('');
+    }
+  }
+
+  async function handleRevokeOtherSessions() {
+    setRevokingSession('others');
+    try {
+      await api.delete('/auth/sessions');
+      toast.success('Other devices signed out', 'Only this device remains signed in.');
+      await loadSessions();
+    } catch (error) {
+      toast.error('Could not sign out other devices', getErrorMessage(error));
+    } finally {
+      setRevokingSession('');
     }
   }
 
@@ -246,6 +307,78 @@ export default function ProfilePage() {
                   </Button>
                 </div>
               </form>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={Laptop}
+              title="Active sessions"
+              description="Devices currently signed in to your account. Revoke any session you do not recognise."
+            />
+            <CardBody className="space-y-4">
+              {sessionsError && (
+                <Alert variant="error" icon={AlertCircle} title="Could not load sessions">
+                  {sessionsError}
+                </Alert>
+              )}
+
+              {sessionsLoading ? (
+                <p className="text-sm text-ink-soft">Checking your sessions…</p>
+              ) : sessions.length ? (
+                <ul className="divide-y divide-slate-100">
+                  {sessions.map((session) => (
+                    <li
+                      key={session.id}
+                      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-royal-50 text-royal-600">
+                          <Laptop className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <p className="text-sm font-medium text-navy-900">
+                            {describeDevice(session.userAgent)}
+                            {session.current && (
+                              <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                                This device
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-ink-soft">
+                            Last active {formatDateTime(session.lastUsedAt || session.createdAt)}
+                            {session.ipAddress ? ` · ${session.ipAddress}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      {!session.current && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={revokingSession === session.id}
+                          onClick={() => handleRevokeSession(session.id)}
+                        >
+                          Revoke
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink-soft">No other active sessions were found.</p>
+              )}
+
+              {!sessionsLoading && sessions.some((session) => !session.current) && (
+                <div className="flex justify-end border-t border-slate-100 pt-4">
+                  <Button
+                    variant="secondary"
+                    loading={revokingSession === 'others'}
+                    onClick={handleRevokeOtherSessions}
+                  >
+                    Sign out other devices
+                  </Button>
+                </div>
+              )}
             </CardBody>
           </Card>
         </div>

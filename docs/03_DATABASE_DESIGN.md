@@ -317,7 +317,7 @@ npm run db:reset      # DROP DATABASE + recreate + schema + seed
 
 1. Connects using `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` (falls back to the runtime user).
 2. Optionally drops the database when `--reset` is passed.
-3. Creates the database with `utf8mb4_0900_ai_ci`.
+3. Creates the database with `utf8mb4_unicode_ci`.
 4. Creates/updates the runtime database user and grants access (when different from the admin user).
 5. Applies `db/schema.sql`.
 6. Applies `db/seed.sql` unless `--no-seed`.

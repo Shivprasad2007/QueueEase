@@ -40,7 +40,16 @@ export async function withTransaction(work) {
     await connection.commit();
     return result;
   } catch (error) {
-    await connection.rollback();
+    // Preserve the original error: if rollback itself fails (e.g. the
+    // connection was lost), the rollback error must not mask the business
+    // error that caused the transaction to abort — otherwise a mapped
+    // 4xx/409 surfaces as an opaque 500. The connection is still released
+    // (and discarded by mysql2 if it is dead) in the finally block.
+    try {
+      await connection.rollback();
+    } catch {
+      // Intentionally ignored: the original error below is authoritative.
+    }
     throw error;
   } finally {
     connection.release();

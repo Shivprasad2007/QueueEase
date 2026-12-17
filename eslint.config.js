@@ -35,7 +35,10 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js', 'scripts/**/*.js', '*.js'],
+    // Node globals also cover the Playwright harness (e2e/**) and standalone
+    // Node scripts (*.mjs, e.g. server/scripts/soak-check.mjs), which use
+    // process/console/fetch/setTimeout. Without this they fail no-undef.
+    files: ['server/**/*.js', 'scripts/**/*.js', '*.js', 'e2e/**/*.js', '**/*.mjs'],
     languageOptions: {
       globals: { ...globals.node },
     },

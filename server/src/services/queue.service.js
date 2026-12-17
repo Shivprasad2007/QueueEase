@@ -389,7 +389,7 @@ export async function getCustomerToken(customerId, tokenId) {
   return enrichLiveToken(serializeToken(row));
 }
 
-export async function listCustomerTokens(customerId, { status, page, limit, offset }) {
+export async function listCustomerTokens(customerId, { status, page: _page, limit, offset }) {
   const filters = ['t.customer_id = ?'];
   const values = [customerId];
   if (status) {
@@ -980,7 +980,7 @@ export async function setCounterAvailability(user, counterId, isAvailable) {
   };
 }
 
-export async function setQueueStatus(serviceId, status, adminId) {
+export async function setQueueStatus(serviceId, status, _adminId) {
   let notificationRows = [];
 
   const queue = await withTransaction(async (connection) => {

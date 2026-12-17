@@ -1,14 +1,24 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { query } from '../config/db.js';
 import { unauthorized, forbidden } from '../utils/errors.js';
+import { isSessionActive } from '../services/session.service.js';
 
-export function signToken(user) {
-  return jwt.sign({ sub: String(user.user_id), role: user.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
+export function signAccessToken(user, { sessionId } = {}) {
+  const payload = { sub: String(user.user_id), role: user.role, jti: crypto.randomUUID() };
+  if (sessionId) payload.sid = sessionId;
+
+  return jwt.sign(payload, env.JWT_SECRET, {
+    expiresIn: env.ACCESS_TOKEN_TTL,
     issuer: 'queueease',
     audience: 'queueease-web',
   });
+}
+
+// Backwards-compatible alias used by older imports.
+export function signToken(user) {
+  return signAccessToken(user);
 }
 
 export function verifyToken(token) {
@@ -29,17 +39,32 @@ export async function authenticateToken(token) {
   const user = rows[0];
   if (!user) throw unauthorized('Account not found.');
   if (!user.is_active) throw forbidden('This account has been deactivated. Contact an administrator.');
-  return user;
+
+  // Tokens issued before session tracking have no sid claim and remain valid
+  // until they expire. New tokens are bound to a refresh-token family so that
+  // revoking the session invalidates its access tokens immediately.
+  const sessionId = payload.sid || null;
+  if (sessionId && !(await isSessionActive(sessionId))) {
+    throw unauthorized('Your session has been revoked. Please sign in again.');
+  }
+
+  return { user, sessionId };
+}
+
+export function extractBearerToken(req) {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  return scheme === 'Bearer' && token ? token : null;
 }
 
 export async function authRequired(req, _res, next) {
   try {
-    const header = req.headers.authorization || '';
-    const [scheme, token] = header.split(' ');
-    if (scheme !== 'Bearer' || !token) {
+    const token = extractBearerToken(req);
+    if (!token) {
       throw unauthorized('Sign in to continue.');
     }
-    req.user = await authenticateToken(token);
+    const { user, sessionId } = await authenticateToken(token);
+    req.user = user;
+    req.auth = { sessionId, legacy: !sessionId };
     next();
   } catch (error) {
     next(error);

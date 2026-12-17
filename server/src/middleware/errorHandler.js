@@ -5,7 +5,43 @@ export function notFoundHandler(req, _res, next) {
   next(new AppError(404, `No API route matches ${req.method} ${req.originalUrl}.`, 'ROUTE_NOT_FOUND'));
 }
 
-export function errorHandler(error, _req, res, _next) {
+const SQL_STATE_PATTERN = /^[0-9A-Z]{5}$/;
+const SAFE_TOKEN_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
+
+/**
+ * Structured, single-line log record for 5xx failures.
+ * Deliberately excludes bodies, headers, cookies, query strings, credentials
+ * and personal data: only correlation id, method, path (no query), mapped
+ * status/code and coarse underlying-driver context (MySQL code/errno/
+ * sqlState, Node syscall code) that is needed to triage incidents such as
+ * the Phase 3 intermittent 500s.
+ */
+export function buildServerErrorLog(error, req, status, code) {
+  return {
+    timestamp: new Date().toISOString(),
+    level: 'error',
+    event: 'http_5xx',
+    requestId: req?.id || null,
+    method: req?.method || null,
+    path: req?.path || null,
+    status,
+    code,
+    errorName: typeof error?.name === 'string' && SAFE_TOKEN_PATTERN.test(error.name) ? error.name : null,
+    errorCode:
+      typeof error?.code === 'string' && SAFE_TOKEN_PATTERN.test(error.code) ? error.code : null,
+    errno: Number.isInteger(error?.errno) ? error.errno : null,
+    sqlState:
+      typeof error?.sqlState === 'string' && SQL_STATE_PATTERN.test(error.sqlState)
+        ? error.sqlState
+        : null,
+    syscall:
+      typeof error?.syscall === 'string' && SAFE_TOKEN_PATTERN.test(error.syscall)
+        ? error.syscall
+        : null,
+  };
+}
+
+export function errorHandler(error, req, res, _next) {
   let status = error.status || 500;
   let code = error.code || 'INTERNAL_ERROR';
   let message = error.message || 'An unexpected error occurred.';
@@ -36,12 +72,16 @@ export function errorHandler(error, _req, res, _next) {
   }
 
   if (status >= 500) {
-    if (!env.isTest) {
-      console.error(`[${new Date().toISOString()}] ${status} ${code}:`, error);
-    }
-    message = 'The server could not complete this request. Please try again.';
+    console.error(JSON.stringify(buildServerErrorLog(error, req, status, code)));
     details = undefined;
-    code = 'INTERNAL_ERROR';
+    // Preserve mapped infrastructure errors (e.g. DATABASE_UNAVAILABLE 503):
+    // only generic/unmapped 5xx failures are normalised to INTERNAL_ERROR
+    // with a generic message. Overwriting the 503 code/message here would
+    // (and previously did) misreport database outages as INTERNAL_ERROR.
+    if (code !== 'DATABASE_UNAVAILABLE') {
+      message = 'The server could not complete this request. Please try again.';
+      code = 'INTERNAL_ERROR';
+    }
   }
 
   res.status(status).json({

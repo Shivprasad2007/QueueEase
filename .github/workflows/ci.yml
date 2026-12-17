@@ -44,7 +44,8 @@ jobs:
       DB_ADMIN_USER: root
       DB_ADMIN_PASSWORD: root
       JWT_SECRET: ci-only-secret-at-least-32-characters-long
-      JWT_EXPIRES_IN: 1h
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL_DAYS: 30
       BCRYPT_ROUNDS: 4
       CLIENT_ORIGIN: http://localhost:5173
 

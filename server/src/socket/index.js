@@ -20,7 +20,9 @@ export function createSocketServer(httpServer) {
     try {
       const token = extractSocketToken(socket);
       if (!token) return next(new Error('Authentication required.'));
-      socket.user = await authenticateToken(token);
+      const { user, sessionId } = await authenticateToken(token);
+      socket.user = user;
+      socket.sessionId = sessionId;
       next();
     } catch (error) {
       next(new Error(error.message || 'Authentication failed.'));

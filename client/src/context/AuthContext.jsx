@@ -1,54 +1,46 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, TOKEN_KEY, USER_KEY } from '../lib/api.js';
+import { api, clearSession, getAccessToken, hasSessionHint, refreshSession, setSession, subscribeSession } from '../lib/api.js';
 
 const AuthContext = createContext(null);
 
-function readStoredUser() {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [user, setUser] = useState(() => (localStorage.getItem(TOKEN_KEY) ? readStoredUser() : null));
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [token, setToken] = useState(() => getAccessToken());
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const persistSession = useCallback((nextToken, nextUser) => {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setToken(nextToken);
-    setUser(nextUser);
-  }, []);
+  useEffect(
+    () =>
+      subscribeSession((session) => {
+        setToken(session.token || null);
+        setUser(session.user || null);
+      }),
+    [],
+  );
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    setToken(null);
-    setUser(null);
-  }, []);
-
+  // A page reload has no in-memory access token. The HttpOnly refresh cookie is
+  // the only persisted credential, so restore the session silently.
   useEffect(() => {
     let active = true;
-    const storedToken = localStorage.getItem(TOKEN_KEY);
-    if (!storedToken) {
+
+    // No session hint => no refresh cookie to rotate (logged-out visit).
+    // Skip the speculative refresh entirely; settled logged-out state.
+    if (!hasSessionHint()) {
       setLoading(false);
-      return undefined;
+      return () => {
+        active = false;
+      };
     }
 
-    api
-      .get('/auth/me')
-      .then((response) => {
+    refreshSession()
+      .then(({ token: nextToken, user: nextUser }) => {
         if (!active) return;
-        const nextUser = response.data.data.user;
+        setToken(nextToken);
         setUser(nextUser);
-        localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
       })
       .catch(() => {
-        if (active) logout();
+        if (!active) return;
+        setToken(null);
+        setUser(null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -57,41 +49,44 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, []);
+
+  const logout = useCallback(async () => {
+    const request = api.post('/auth/logout').catch(() => undefined);
+    // Bumping the session epoch here supersedes any in-flight refresh, so a
+    // late refresh response cannot resurrect the session after sign-out.
+    clearSession();
+    await request;
+  }, []);
 
   useEffect(() => {
     function handleUnauthorized() {
-      logout();
+      // The interceptor already cleared the in-memory token; this makes sure the
+      // context and any realtime connection follow immediately.
+      clearSession();
     }
     window.addEventListener('queueease:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('queueease:unauthorized', handleUnauthorized);
-  }, [logout]);
+  }, []);
 
-  const login = useCallback(
-    async (credentials) => {
-      const response = await api.post('/auth/login', credentials);
-      const { token: nextToken, user: nextUser } = response.data.data;
-      persistSession(nextToken, nextUser);
-      return nextUser;
-    },
-    [persistSession],
-  );
+  const login = useCallback(async (credentials) => {
+    const response = await api.post('/auth/login', credentials);
+    const { token: nextToken, user: nextUser } = response.data.data;
+    setSession({ token: nextToken, user: nextUser });
+    return nextUser;
+  }, []);
 
-  const register = useCallback(
-    async (payload) => {
-      const response = await api.post('/auth/register', payload);
-      const { token: nextToken, user: nextUser } = response.data.data;
-      persistSession(nextToken, nextUser);
-      return nextUser;
-    },
-    [persistSession],
-  );
+  const register = useCallback(async (payload) => {
+    const response = await api.post('/auth/register', payload);
+    const { token: nextToken, user: nextUser } = response.data.data;
+    setSession({ token: nextToken, user: nextUser });
+    return nextUser;
+  }, []);
 
   const updateProfile = useCallback(async (payload) => {
     const response = await api.patch('/auth/profile', payload);
     const nextUser = response.data.data.user;
-    setUser(nextUser);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setSession({ token: getAccessToken(), user: nextUser });
     return nextUser;
   }, []);
 
@@ -103,8 +98,7 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     const response = await api.get('/auth/me');
     const nextUser = response.data.data.user;
-    setUser(nextUser);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setSession({ token: getAccessToken(), user: nextUser });
     return nextUser;
   }, []);
 

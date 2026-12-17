@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   KEY idx_users_role (role),
   KEY idx_users_active (is_active),
   CONSTRAINT chk_users_phone CHECK (CHAR_LENGTH(phone) >= 7)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS services (
   service_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS services (
   UNIQUE KEY uq_services_prefix (prefix),
   KEY idx_services_active (is_active),
   CONSTRAINT chk_services_minutes CHECK (avg_service_minutes BETWEEN 1 AND 240)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS queues (
   queue_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS queues (
   KEY idx_queues_date_status (queue_date, status),
   CONSTRAINT fk_queues_service FOREIGN KEY (service_id) REFERENCES services (service_id)
     ON UPDATE CASCADE ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS counters (
   counter_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS counters (
   KEY idx_counters_service (service_id),
   CONSTRAINT fk_counters_service FOREIGN KEY (service_id) REFERENCES services (service_id)
     ON UPDATE CASCADE ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS counter_staff (
   counter_id INT UNSIGNED NOT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS counter_staff (
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_counter_staff_staff FOREIGN KEY (staff_id) REFERENCES users (user_id)
     ON UPDATE CASCADE ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tokens (
   token_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS tokens (
     ON UPDATE RESTRICT ON DELETE SET NULL,
   CONSTRAINT fk_tokens_counter FOREIGN KEY (serving_counter_id) REFERENCES counters (counter_id)
     ON UPDATE RESTRICT ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS token_history (
   history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS token_history (
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_history_user FOREIGN KEY (performed_by) REFERENCES users (user_id)
     ON UPDATE CASCADE ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS notifications (
   notification_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_notifications_token FOREIGN KEY (token_id) REFERENCES tokens (token_id)
     ON UPDATE CASCADE ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS system_settings (
   setting_key VARCHAR(64) NOT NULL,
@@ -162,4 +162,4 @@ CREATE TABLE IF NOT EXISTS system_settings (
   PRIMARY KEY (setting_key),
   CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users (user_id)
     ON UPDATE CASCADE ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/http.js';
 import * as controller from '../controllers/auth.controller.js';
 import { validate, schemas } from '../validation/schemas.js';
 import { authRequired } from '../middleware/auth.js';
+import { trustedOrigin } from '../middleware/origin.js';
 
 const router = Router();
 
@@ -24,12 +25,33 @@ const credentialLimiter = rateLimit({
 
 router.post(
   '/register',
+  trustedOrigin,
   credentialLimiter,
   validate({ body: schemas.register }),
   asyncHandler(controller.register),
 );
-router.post('/login', credentialLimiter, validate({ body: schemas.login }), asyncHandler(controller.login));
+router.post(
+  '/login',
+  trustedOrigin,
+  credentialLimiter,
+  validate({ body: schemas.login }),
+  asyncHandler(controller.login),
+);
+router.post('/refresh', trustedOrigin, asyncHandler(controller.refresh));
+router.post('/logout', trustedOrigin, asyncHandler(controller.logout));
+router.post('/logout-all', trustedOrigin, authRequired, asyncHandler(controller.logoutAll));
+
 router.get('/me', authRequired, asyncHandler(controller.me));
+router.get('/sessions', authRequired, asyncHandler(controller.sessions));
+router.delete('/sessions', trustedOrigin, authRequired, asyncHandler(controller.revokeOtherSessions));
+router.delete(
+  '/sessions/:familyId',
+  trustedOrigin,
+  authRequired,
+  validate({ params: schemas.sessionIdParam }),
+  asyncHandler(controller.revokeSession),
+);
+
 router.patch(
   '/profile',
   authRequired,

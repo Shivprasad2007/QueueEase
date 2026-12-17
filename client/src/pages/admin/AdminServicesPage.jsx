@@ -48,7 +48,7 @@ export default function AdminServicesPage() {
   const loader = () => api.get('/admin/services').then((response) => response.data.data.services);
   const { data, loading, refreshing, error, refresh, reload } = useLiveData(loader, []);
 
-  const services = data || [];
+  const services = useMemo(() => data || [], [data]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();

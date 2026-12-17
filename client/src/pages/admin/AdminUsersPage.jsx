@@ -102,7 +102,7 @@ export default function AdminUsersPage({ mode = 'CUSTOMER' }) {
   const users = data?.users?.items || [];
   const summary = data?.users?.summary || {};
   const pagination = data?.users?.pagination;
-  const counters = data?.counters || [];
+  const counters = useMemo(() => data?.counters || [], [data]);
 
   const hasFilters = Boolean(search || active);
 

@@ -93,7 +93,7 @@ Admin browser ────┘                 (static + /api + WS)   ├─ Expr
 ### 2.3 Authentication and authorization
 
 - Registration hashes the password with bcrypt and returns a signed JWT.
-- JWT claims: `sub` (user id), `role`, issuer `queueease`, audience `queueease-web`, expiry `JWT_EXPIRES_IN`.
+- JWT claims: `sub` (user id), `role`, `sid` (refresh-token family), `jti`, issuer `queueease`, audience `queueease-web`, expiry `ACCESS_TOKEN_TTL`.
 - Every protected request reloads the user, so deactivation takes effect immediately even if an old token exists.
 - Role guard examples:
   - Customer APIs require `CUSTOMER`.
@@ -331,7 +331,7 @@ Environment variables are validated at startup with Zod. Invalid configuration s
 | `CLIENT_ORIGIN` | Comma-separated allowed browser origins |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Runtime pool |
 | `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | Setup script only |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Session signing |
+| `JWT_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `COOKIE_SECURE` | Session signing and refresh-cookie policy |
 | `BCRYPT_ROUNDS` | Password hashing cost |
 
 ---

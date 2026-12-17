@@ -43,7 +43,7 @@ export default function CustomerServicesPage() {
   };
   const { data, loading, refreshing, error, refresh, reload } = useLiveData(loader, []);
 
-  const services = data?.services || [];
+  const services = useMemo(() => data?.services || [], [data]);
   const activeByService = useMemo(() => {
     const map = new Map();
     for (const token of data?.activeTokens || []) {

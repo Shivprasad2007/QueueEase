@@ -15,7 +15,7 @@ export async function ensureMigrationTable(connection) {
       applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       execution_ms INT UNSIGNED NOT NULL DEFAULT 0,
       PRIMARY KEY (version)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 }
 

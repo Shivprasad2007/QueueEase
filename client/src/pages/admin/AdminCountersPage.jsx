@@ -60,9 +60,9 @@ export default function AdminCountersPage() {
 
   const { data, loading, refreshing, error, refresh, reload } = useLiveData(loader, []);
 
-  const counters = data?.counters || [];
-  const services = data?.services || [];
-  const staff = data?.staff || [];
+  const counters = useMemo(() => data?.counters || [], [data]);
+  const services = useMemo(() => data?.services || [], [data]);
+  const staff = useMemo(() => data?.staff || [], [data]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();

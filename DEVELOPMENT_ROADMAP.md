@@ -695,4 +695,31 @@ The recommended sequence is:
 
 This protects the working system, closes the real engineering gaps, and keeps every optional product idea behind an explicit decision.
 
-**Approved for Option B on 1 December 2026.** Phases 0–2 (baseline freeze, verification harness, data/deployment reproducibility) are complete. Next: Phase 3, session security and revocation.
+**Approved for Option B on 1 December 2026.** Phases 0–3 (baseline freeze, verification harness, data/deployment reproducibility, session security) are complete. Next: Phase 4, browser E2E, accessibility and performance.
+
+## Addendum — Post-audit Phase 5 remediation (2026-12-15)
+
+*Separate numbering from the roadmap phases above: this records the
+post-audit remediation sequence (browser audit → root-cause analysis →
+controlled remediation). Detail: `docs/PHASE5_IMPLEMENTATION_REPORT.md`,
+`docs/PHASE5_TEST_RESULTS.md`.*
+
+All four audit findings remediated without resetting the development
+database and without new features: (1) DB credential drift synced via
+`db:setup --no-seed` (plain backend now healthy as `queueease`);
+(2) session-hint cookie eliminates logged-out speculative refreshes;
+(3) Web Locks cross-tab refresh serialization + epoch guard, with server
+theft semantics intentionally unchanged and **no grace window** (that
+decision — closing the reload-lost-response race — remains open and needs
+explicit security approval); (4) request correlation IDs, safe structured
+5xx logging and a reproducible `soak:check` script, with no speculative
+pool changes (intermittent-500 root cause still unresolved, now
+observable). Regression gate: backend 50/50 (44 baseline preserved),
+frontend build green, browser journeys 45 passed / 1 pre-existing
+self-skip / 0 failed against the test database.
+
+Roadmap-relevant follow-ups left open by design: make the default
+Playwright harness test-DB-safe (its global setup currently resets the
+development database — do not run it as-is), decide the refresh grace-window
+trade-off, and proceed with the roadmap's Phase 4 accessibility/performance
+work only after review of the Phase 5 reports.

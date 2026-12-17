@@ -5,7 +5,7 @@ services:
     image: mysql:8.4
     command:
       - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_0900_ai_ci
+      - --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       MYSQL_DATABASE: ${DB_NAME:-queueease}
@@ -42,7 +42,9 @@ services:
       DB_ADMIN_USER: root
       DB_ADMIN_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a random value of at least 32 characters}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
       BUSINESS_TIMEZONE_OFFSET: ${BUSINESS_TIMEZONE_OFFSET:-+05:30}
       RUN_DB_SETUP: ${RUN_DB_SETUP:-true}

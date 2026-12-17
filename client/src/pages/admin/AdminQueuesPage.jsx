@@ -36,7 +36,7 @@ export default function AdminQueuesPage() {
   const loader = () => api.get('/admin/queues').then((response) => response.data.data.queues);
   const { data, loading, refreshing, error, refresh, reload } = useLiveData(loader, []);
 
-  const queues = data || [];
+  const queues = useMemo(() => data || [], [data]);
   const filtered = useMemo(
     () => (filter === 'ALL' ? queues : queues.filter((queue) => queue.status === filter)),
     [queues, filter],

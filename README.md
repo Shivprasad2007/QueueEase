@@ -15,7 +15,7 @@ QueueEase replaces physical waiting lines with digital tokens. Customers generat
 | **Staff** | Assigned-counter workspace, open/close counter, call next token, recall, skip no-show, re-call skipped token, complete service, live queue statistics |
 | **Admin** | Analytics dashboard, live queue control (open/pause/close), customer/staff management, service and counter management, staff assignments, token search/cancellation, CSV reports, runtime settings |
 | **Realtime** | JWT-authenticated Socket.IO channels for queue updates and personal notifications |
-| **Security** | bcrypt password hashing, JWT sessions, role-based route guards, Zod validation, parameterized SQL, transaction + row locking for every token transition, credential rate limiting, Helmet/CORS |
+| **Security** | bcrypt password hashing, short-lived JWT access tokens, rotating HttpOnly refresh tokens, session/device revocation, role-based route guards, Zod validation, parameterized SQL, transaction + row locking for every token transition, credential rate limiting, Helmet/CORS |
 | **Quality** | 36 integration tests against a real MySQL database, production build with chunk splitting, full UML traceability |
 
 ---
@@ -112,10 +112,17 @@ DB_ADMIN_USER=root
 DB_ADMIN_PASSWORD=<your-mysql-root-password>
 
 JWT_SECRET=<at-least-32-random-characters>
-JWT_EXPIRES_IN=8h
+ACCESS_TOKEN_TTL=15m
+REFRESH_TOKEN_TTL_DAYS=30
 BCRYPT_ROUNDS=10
 BUSINESS_TIMEZONE_OFFSET=+05:30
 ```
+
+`ACCESS_TOKEN_TTL` is intentionally short. The browser keeps the access token
+only in memory and renews it with a rotating `HttpOnly`, `SameSite=Lax` refresh
+cookie scoped to `/api/auth`. In production the cookie is `Secure` by default;
+set `COOKIE_SECURE=false` only for a local production-build smoke test over
+plain HTTP.
 
 > The example uses MySQL port `3306`. If your local MySQL instance listens on `3307` (as this workspace does), set `DB_PORT=3307`.
 
@@ -237,31 +244,32 @@ Only the five states approved by the UML class diagram and state chart are used:
 
 ```bash
 npm run lint          # ESLint 10, server + client
-npm test              # 36 integration tests against MySQL
+npm test              # 44 integration tests against MySQL
 npm run test:coverage # V8 coverage report
 npm run verify        # lint + tests + production build + dependency audit
 ```
 
-The suite resets a dedicated MySQL database (`queueease_test`) through `server/test/globalSetup.js`, then runs:
+The suite resets a dedicated MySQL database (`queueease_test`) through `server/test/globalSetup.js`, applies every migration, then runs:
 
 | File | Tests | Focus |
 |------|------:|-------|
 | `test/auth.test.js` | 6 | Health/config, registration, login, role boundaries, profile/password, deactivation |
+| `test/session.test.js` | 8 | HttpOnly refresh cookie, rotation, reuse detection, logout revocation, device sessions, CSRF origin, legacy bearer compatibility |
 | `test/customer-token.test.js` | 8 | Services, token creation, active-token guard, ownership, cancellation, notifications |
 | `test/staff-workflow.test.js` | 8 | Assignment scope, FIFO, call/recall/skip/complete, pause/close guards, stats |
 | `test/admin.test.js` | 10 | Dashboard, users, services, counters, queue status, token admin, settings, analytics, CSV |
 | `test/socket.test.js` | 4 | Unauthenticated rejection, identity, queue broadcast, personal notification, status broadcast |
-| **Total** | **36** | **36 passed / 0 failed** on 30 November 2026 |
+| **Total** | **44** | **44 passed / 0 failed** on 1 December 2026 |
 
 Latest recorded run (Vitest 5.1.2):
 
 ```
-Test Files  5 passed (5)
-Tests       36 passed (36)
-Duration    35.88s
+Test Files  6 passed (6)
+Tests       44 passed (44)
+Duration    36.69s
 ```
 
-(A warm re-run completed in 22.54 s; all 36 tests passed in both runs.)
+The original 36-test baseline remains green; Phase 3 added the 8 session-security cases.
 
 Detailed cases and evidence: [docs/05_TESTING_AND_RESULTS.md](docs/05_TESTING_AND_RESULTS.md).
 
@@ -309,7 +317,7 @@ Full endpoint contracts, error codes and Socket.IO events: [docs/04_MODULES_AND_
 | [docs/02_SYSTEM_DESIGN.md](docs/02_SYSTEM_DESIGN.md) | Architecture, components, deployment, sequence/state flows |
 | [docs/03_DATABASE_DESIGN.md](docs/03_DATABASE_DESIGN.md) | ER model, tables, constraints, indexes, invariants |
 | [docs/04_MODULES_AND_API.md](docs/04_MODULES_AND_API.md) | Backend modules, REST contracts, socket events, frontend routes |
-| [docs/05_TESTING_AND_RESULTS.md](docs/05_TESTING_AND_RESULTS.md) | Strategy, 36 test cases, actual results, manual verification |
+| [docs/05_TESTING_AND_RESULTS.md](docs/05_TESTING_AND_RESULTS.md) | Strategy, 44 test cases (36 baseline + 8 session), actual results, manual verification |
 | [docs/06_RTM.md](docs/06_RTM.md) | Requirement traceability matrix (use cases, FRs, NFRs) |
 | [docs/07_LIMITATIONS_AND_FUTURE_WORK.md](docs/07_LIMITATIONS_AND_FUTURE_WORK.md) | Deviations, limitations, roadmap |
 | [docs/08_DEPLOYMENT_GUIDE.md](docs/08_DEPLOYMENT_GUIDE.md) | Local and production deployment, hardening checklist |
@@ -319,8 +327,10 @@ Full endpoint contracts, error codes and Socket.IO events: [docs/04_MODULES_AND_
 ## 10. Security notes
 
 - Passwords are hashed with bcrypt (`BCRYPT_ROUNDS`, default 10) and never returned by the API.
-- JWTs are signed with `JWT_SECRET`, include issuer/audience claims and expire after `JWT_EXPIRES_IN`.
-- Socket.IO connections authenticate the same JWT during the handshake; unauthenticated sockets are rejected.
+- Access tokens are signed with `JWT_SECRET`, include issuer/audience and a session claim, and expire after `ACCESS_TOKEN_TTL` (default 15 minutes).
+- Refresh tokens are random 384-bit values stored only as SHA-256 hashes. They rotate on every use and live in an `HttpOnly`, `SameSite=Lax`, `/api/auth`-scoped cookie (`Secure` in production).
+- Reusing an already-rotated refresh token revokes the whole token family. Logout, password change and per-device revocation invalidate the matching access tokens immediately.
+- Socket.IO connections authenticate the same access token during the handshake; unauthenticated sockets are rejected.
 - All SQL uses placeholders; identifiers are never built from user input.
 - Zod validates bodies, params and query strings before controllers run.
 - Every queue operation uses a transaction and row locks to prevent double-calling, duplicate active tokens or conflicting transitions.

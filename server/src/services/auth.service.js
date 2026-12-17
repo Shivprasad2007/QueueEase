@@ -2,24 +2,35 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { conflict, unauthorized, forbidden } from '../utils/errors.js';
-import { signToken } from '../middleware/auth.js';
+import { signAccessToken } from '../middleware/auth.js';
+import { createSession, rotateRefreshToken, revokeOtherSessions } from './session.service.js';
+import { USER_COLUMNS, serializeUser } from '../utils/serializers.js';
 
-export function serializeUser(row) {
+export { serializeUser };
+
+async function startSession(user, metadata) {
+  const session = await createSession(user, metadata);
   return {
-    id: row.user_id,
-    name: row.name,
-    email: row.email,
-    phone: row.phone,
-    role: row.role,
-    isActive: Boolean(row.is_active),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    token: signAccessToken(user, { sessionId: session.familyId }),
+    user: serializeUser(user),
+    session: { id: session.familyId, expiresAt: session.expiresAt },
+    refreshToken: session.refreshToken,
+    refreshMaxAgeMs: session.maxAgeMs,
   };
 }
 
-const USER_COLUMNS = 'user_id, name, email, phone, role, is_active, created_at, updated_at';
+export async function refresh(rawToken, metadata = {}) {
+  const rotated = await rotateRefreshToken(rawToken, metadata);
+  return {
+    token: signAccessToken(rotated.account, { sessionId: rotated.familyId }),
+    user: rotated.user,
+    session: { id: rotated.familyId, expiresAt: rotated.expiresAt },
+    refreshToken: rotated.refreshToken,
+    refreshMaxAgeMs: rotated.maxAgeMs,
+  };
+}
 
-export async function register({ name, email, phone, password }) {
+export async function register({ name, email, phone, password }, metadata = {}) {
   const existing = await query('SELECT user_id FROM users WHERE email = ? LIMIT 1', [email]);
   if (existing.length) {
     throw conflict('An account with this email address already exists.', 'EMAIL_IN_USE');
@@ -42,11 +53,10 @@ export async function register({ name, email, phone, password }) {
   });
 
   const rows = await query(`SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`, [result]);
-  const user = rows[0];
-  return { token: signToken(user), user: serializeUser(user) };
+  return startSession(rows[0], metadata);
 }
 
-export async function login({ email, password }) {
+export async function login({ email, password }, metadata = {}) {
   const rows = await query(
     `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = ? LIMIT 1`,
     [email],
@@ -64,7 +74,7 @@ export async function login({ email, password }) {
     throw unauthorized('Email or password is incorrect.');
   }
 
-  return { token: signToken(user), user: serializeUser(user) };
+  return startSession(user, metadata);
 }
 
 export async function updateProfile(userId, updates) {
@@ -100,7 +110,7 @@ export async function updateProfile(userId, updates) {
   return serializeUser(rows[0]);
 }
 
-export async function changePassword(userId, { currentPassword, newPassword }) {
+export async function changePassword(userId, { currentPassword, newPassword }, options = {}) {
   const rows = await query('SELECT password_hash FROM users WHERE user_id = ? LIMIT 1', [userId]);
   if (!rows.length) throw unauthorized('Account not found.');
 
@@ -114,6 +124,10 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
 
   const hash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
   await query('UPDATE users SET password_hash = ? WHERE user_id = ?', [hash, userId]);
+
+  // A password change ends every other device's session. The current session
+  // (when the caller presented a session-bound token) stays signed in.
+  await revokeOtherSessions(userId, options.keepSessionId || null);
 }
 
 export async function getCurrentUser(userId) {

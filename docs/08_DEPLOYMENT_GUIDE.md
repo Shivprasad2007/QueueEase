@@ -50,7 +50,8 @@ DB_ADMIN_USER=root
 DB_ADMIN_PASSWORD=<mysql-root-password>
 
 JWT_SECRET=<48-byte-random-hex>
-JWT_EXPIRES_IN=8h
+ACCESS_TOKEN_TTL=15m
+REFRESH_TOKEN_TTL_DAYS=30
 BCRYPT_ROUNDS=10
 ```
 
@@ -267,7 +268,9 @@ Never run `db:reset` against production.
 | `DB_ADMIN_USER` | setup only | defaults to `DB_USER` |
 | `DB_ADMIN_PASSWORD` | setup only | defaults to `DB_PASSWORD` |
 | `JWT_SECRET` | yes | ≥32 characters; use 48 random bytes hex |
-| `JWT_EXPIRES_IN` | no | default `8h` |
+| `ACCESS_TOKEN_TTL` | no | default `15m`; short-lived access token |
+| `REFRESH_TOKEN_TTL_DAYS` | no | default `30`; refresh session lifetime |
+| `COOKIE_SECURE` | no | defaults to `true` in production; set `false` only for local HTTP smoke tests |
 | `BCRYPT_ROUNDS` | no | 4–15, default 10 |
 
 Configuration is validated at startup; the process refuses to boot with missing or malformed values.

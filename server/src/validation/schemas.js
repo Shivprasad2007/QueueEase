@@ -26,6 +26,11 @@ const booleanish = z.union([z.boolean(), z.enum(['true', 'false'])]).transform((
 export const schemas = {
   idParam: z.object({ id }),
   serviceIdParam: z.object({ serviceId: id }),
+  sessionIdParam: z.object({
+    familyId: z
+      .string()
+      .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, 'Invalid session identifier.'),
+  }),
 
   register: z.object({ name, email, phone, password }),
   login: z.object({ email, password: z.string().min(1, 'Password is required.').max(72) }),

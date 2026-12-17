@@ -96,6 +96,18 @@
 
 **Consequence:** They are not started, scaffolded or implied by this approval.
 
+### D-11 — Session model
+
+**Decision:** Use short-lived JWT access tokens (default 15 minutes, kept in browser memory) together with rotating refresh tokens in an `HttpOnly`, `SameSite=Lax`, `/api/auth`-scoped cookie. Store only SHA-256 hashes of refresh tokens, grouped into login families. Reuse of a rotated token revokes the family.
+
+**Consequence:**
+
+- `data.token` from login/register remains for bearer compatibility and for Socket.IO handshakes.
+- Legacy bearer tokens without a session claim remain valid until they expire.
+- Logout, password change and device revocation invalidate matching access tokens immediately.
+- Cookie endpoints validate `Origin` against `CLIENT_ORIGIN` (or the same host) as CSRF defence.
+- A new `refresh_tokens` table is introduced by migration `0002_refresh_tokens.sql`.
+
 ---
 
 ## Scope guardrails
@@ -116,7 +128,7 @@
 | 0 — Approval and baseline freeze | **Complete** — docs committed, baseline tagged `v1.0.0-baseline-36-tests` |
 | 1 — Verification harness and CI | **Complete** — lint, coverage, `verify` script and CI workflow added |
 | 2 — Data and deployment reproducibility | **Complete** — migrations, seed profiles, admin bootstrap, Docker assets, readiness and time-zone policy |
-| 3 — Session security and revocation | Not started |
+| 3 — Session security and revocation | **Complete** — rotating refresh cookies, reuse detection, logout/password/device revocation, in-memory access tokens |
 | 4 — Browser E2E, accessibility and performance | Not started |
 | 5 — UML and deliverable alignment | Not started |
 | 7 — Release readiness | Not started |
@@ -157,6 +169,23 @@ CI runs Node 22 and Node 24 against a MySQL 8.4 service container.
 
 ---
 
+## Phase 3 evidence
+
+| Check | Result |
+|-------|--------|
+| Refresh-token migration | `0002_refresh_tokens.sql` applied before the seed; 11 tables on a fresh test database |
+| Refresh cookie hardening | Verified `HttpOnly`, `SameSite=Lax`, `Path=/api/auth`; token absent from JSON |
+| Rotation and reuse detection | Verified: old token replay returns 401 and revokes the family |
+| Logout revocation | Verified: the access token is rejected immediately after logout |
+| Device session management | Verified: session list marks the current device; revoking one device leaves the other signed in |
+| Password change | Verified: other sessions are revoked, current session remains |
+| CSRF origin guard | Verified: untrusted `Origin` receives 403; `CLIENT_ORIGIN` succeeds |
+| Legacy bearer compatibility | Verified: a token without a `sid` claim still authenticates until expiry |
+| Client storage | Access token moved to memory; `localStorage` no longer contains credentials |
+| Full regression | `npm test` 44/44; `npm run build` 2,137 modules; lint 0 errors |
+
+---
+
 ## Change history
 
 | Date | Change |
@@ -164,3 +193,4 @@ CI runs Node 22 and Node 24 against a MySQL 8.4 service container.
 | 1 Dec 2026 | Approval recorded for Option B; decisions D-1 to D-10 established. |
 | 1 Dec 2026 | Phase 0 complete: baseline tagged. Phase 1 complete: lint, coverage, verification script and CI added. |
 | 1 Dec 2026 | Phase 2 complete: migrations, seed profiles, admin bootstrap, containers, readiness, business time zone and operations guide added. Fixed production `/` route to serve the SPA. |
+| 1 Dec 2026 | Phase 3 complete: rotating refresh-token sessions, reuse detection, logout/password/device revocation, CSRF origin guard, in-memory access tokens and a profile session manager. 44/44 tests pass. |

@@ -11,6 +11,17 @@ const dbName = env.DB_NAME;
 const adminUser = env.DB_ADMIN_USER || env.DB_USER;
 const adminPassword = env.DB_ADMIN_PASSWORD ?? env.DB_PASSWORD;
 
+// Defence in depth: a destructive reset under NODE_ENV=test must only ever
+// target a dedicated test database. env.js falls back to server/.env when
+// server/.env.test is missing, which would otherwise point a test run at
+// the development database. Refuse before opening any connection.
+if (reset && env.isTest && !/test/i.test(dbName)) {
+  console.error(
+    `Refusing to reset database "${dbName}": NODE_ENV=test requires a dedicated test database (name must contain "test").`,
+  );
+  process.exit(1);
+}
+
 async function main() {
   const connection = await mysql.createConnection({
     host: env.DB_HOST,
@@ -29,7 +40,7 @@ async function main() {
 
     await connection.query(
       `CREATE DATABASE IF NOT EXISTS \`${dbName}\`
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`,
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
 
     if (adminUser !== env.DB_USER) {
