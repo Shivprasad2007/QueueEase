@@ -1,16 +1,22 @@
 import { Server } from 'socket.io';
-import { env } from '../config/env.js';
 import { authenticateToken, extractSocketToken } from '../middleware/auth.js';
+import { isPermittedOrigin } from '../middleware/origin.js';
 import { registerRealtime } from '../realtime.js';
 import { getPublicQueueDisplay } from '../services/public-display.service.js';
 
 export function createSocketServer(httpServer) {
-  const allowedOrigins = env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
   const io = new Server(httpServer, {
-    cors: {
-      origin: allowedOrigins,
-      methods: ['GET', 'POST'],
-      credentials: true,
+    // Same-origin handshakes must keep working even when CLIENT_ORIGIN is stale
+    // (for example after a Railway domain change). Like the HTTP CORS layer,
+    // omit CORS headers for untrusted origins rather than granting access.
+    cors: (req, callback) => {
+      callback(null, {
+        origin(origin, done) {
+          done(null, isPermittedOrigin(req, origin));
+        },
+        methods: ['GET', 'POST'],
+        credentials: true,
+      });
     },
     connectionStateRecovery: {
       maxDisconnectionDuration: 2 * 60 * 1000,

@@ -94,6 +94,12 @@ describe('Realtime Socket.IO channel', () => {
     });
     expect(untrusted.status).toBe(200);
     expect(untrusted.headers.get('access-control-allow-origin')).toBeNull();
+
+    const sameOrigin = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`, {
+      headers: { Origin: baseUrl },
+    });
+    expect(sameOrigin.status).toBe(200);
+    expect(sameOrigin.headers.get('access-control-allow-origin')).toBe(baseUrl);
   });
 
   it('announces the authenticated identity and role', () => {

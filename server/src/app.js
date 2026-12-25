@@ -14,9 +14,9 @@ import customerRoutes from './routes/customer.routes.js';
 import staffRoutes from './routes/staff.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
+import { isPermittedOrigin } from './middleware/origin.js';
 import { asyncHandler } from './utils/http.js';
 import { health, ready } from './controllers/public.controller.js';
-import { forbidden } from './utils/errors.js';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -39,26 +39,34 @@ export function createApp() {
     next();
   });
 
-  const allowedOrigins = env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
-  const corsOptions = {
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(forbidden('This request origin is not allowed.'));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-    exposedHeaders: [
-      'Content-Disposition',
-      'X-Request-Id',
-      'RateLimit',
-      'RateLimit-Policy',
-      'Retry-After',
-    ],
-  };
-
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-  app.use(cors(corsOptions));
+  // CORS is enforced by browsers through response headers; unknown origins must
+  // not fail the request. Vite's built module scripts and stylesheets are
+  // fetched with `crossorigin`, so browsers attach an Origin header even for
+  // same-origin asset requests. Rejecting those requests before express.static
+  // broke the production SPA with 403 JSON whenever CLIENT_ORIGIN was stale or
+  // matched only a different hostname. Like Socket.IO, grant CORS headers only
+  // to permitted origins and omit them otherwise; cookie-backed mutations stay
+  // protected by trustedOrigin.
+  app.use(
+    cors((req, callback) => {
+      callback(null, {
+        origin(origin, done) {
+          done(null, isPermittedOrigin(req, origin));
+        },
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+        exposedHeaders: [
+          'Content-Disposition',
+          'X-Request-Id',
+          'RateLimit',
+          'RateLimit-Policy',
+          'Retry-After',
+        ],
+      });
+    }),
+  );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
