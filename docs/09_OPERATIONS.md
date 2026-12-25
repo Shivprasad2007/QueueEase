@@ -2,7 +2,7 @@
 
 **Audience:** developer or operator running QueueEase  
 **Scope:** database migrations, seed profiles, administrator bootstrap, containers, health checks, backup/restore and rollback  
-**Related:** `docs/08_DEPLOYMENT_GUIDE.md`, `docs/DECISIONS.md`
+**Related:** `docs/08_DEPLOYMENT_GUIDE.md`, `docs/RAILWAY_DEPLOYMENT.md`, `docs/DECISIONS.md`
 
 ---
 
@@ -13,7 +13,7 @@
 | Development | `queueease` | 3307 local | Demo | Manual work and demonstration |
 | Test | `queueease_test` | 3307 local / 3306 CI | Demo | Destructive integration tests |
 | Container demo | `queueease` | 3306 inside Compose | Demo | Reproducible local stack |
-| Hosted | Managed MySQL | 3306 + TLS | Minimal | Real use |
+| Hosted | Managed MySQL | 3306 private/internal | Minimal | Real use (app has no `DB_SSL`/`DATABASE_URL` option; use a private MySQL endpoint) |
 
 The test harness refuses to run unless the database name contains `test`. Do not weaken that guard.
 
@@ -24,7 +24,7 @@ The test harness refuses to run unless the database name contains `test`. Do not
 ```bash
 npm install
 cp server/.env.example server/.env
-# edit server/.env, especially DB_PORT, DB_PASSWORD and JWT_SECRET
+# edit server/.env, especially DB_PORT, DB_PASSWORD, JWT_SECRET and QR_SECRET
 npm run db:setup
 npm run dev
 ```
@@ -89,7 +89,7 @@ For a completely isolated check, point `DB_NAME` at a scratch database containin
 
 Creates public demonstration accounts, four services, four counters, staff assignments and settings. It is intended for the academic demo only.
 
-**Never deploy demo credentials to a public host.** Phase 7 of the roadmap removes or rotates them.
+**Never deploy demo credentials to a public host.** Phase 7 of the roadmap removes or rotates them. When `NODE_ENV=production`, `server/scripts/setup-db.js` refuses the demo seed unless `ALLOW_DEMO_SEED=true` is explicitly set; the container entrypoint also requires that opt-in before seeding demo data. `--reset` is refused under `NODE_ENV=production`.
 
 ### 4.2 Minimal profile — `server/db/seed.minimal.sql`
 
@@ -133,23 +133,31 @@ After bootstrap, create services and counters through the admin UI.
 | `deploy/nginx.conf` | Reverse-proxy/TLS sample |
 | `deploy/.env.example` | Variables required by Compose |
 
-### 5.2 Demo start
+### 5.2 Safe default start (no demo accounts)
 
 ```bash
 cp deploy/.env.example .env
-# edit .env: set strong passwords and a random JWT_SECRET
+# edit .env: set strong passwords, JWT_SECRET and a different QR_SECRET
 docker compose up --build
 ```
 
 Open `http://localhost:4000`. MySQL is exposed on host port `3307`.
 
-The demo stack sets `RUN_DB_SETUP=true` and `SEED_PROFILE=demo`, so the first start migrates and seeds automatically. The setup is idempotent, but leaving it enabled on every restart re-applies the demo seed. Disable it for a real deployment.
+The default Compose settings are `RUN_DB_SETUP=true`, `SEED_PROFILE=minimal` and `ALLOW_DEMO_SEED=false`: the first start applies pending migrations and the settings-only seed, with no demo users and no database reset.
 
-### 5.3 Production-style start
+To load the public demo accounts into a disposable local stack, explicitly opt in through the root `.env`:
+
+```dotenv
+SEED_PROFILE=demo
+ALLOW_DEMO_SEED=true
+```
+
+Never use `SEED_PROFILE=demo` / `ALLOW_DEMO_SEED=true` on a public host. For a production-style stack, set `RUN_DB_SETUP=false` (or keep `SEED_PROFILE=minimal` with `ALLOW_DEMO_SEED=false`):
 
 ```dotenv
 RUN_DB_SETUP=false
 SEED_PROFILE=minimal
+ALLOW_DEMO_SEED=false
 ```
 
 Then run migrations and bootstrap explicitly:
@@ -348,7 +356,7 @@ Never edit an applied migration to “roll back”. Add a new migration or resto
 | `Invalid environment configuration` | Missing or invalid variable in `server/.env`; `JWT_SECRET` must be at least 32 characters |
 | `ECONNREFUSED` on database | `DB_HOST`, `DB_PORT`, MySQL service health |
 | `Migration checksum mismatch` | An applied migration was edited; restore it or add a new migration |
-| App healthy but demo empty | `SEED_PROFILE` / `RUN_DB_SETUP`; run `db:setup` explicitly |
+| App healthy but data/settings missing | `SEED_PROFILE` / `RUN_DB_SETUP`; run `db:migrate` and `db:setup:minimal` explicitly |
 | Login fails after reseed | Demo seed resets demo passwords; use the documented demo credentials |
 | Socket updates fail behind proxy | WebSocket upgrade headers and `/socket.io/` route |
 | Wrong queue day | `BUSINESS_TIMEZONE_OFFSET`, then inspect `@@session.time_zone` |

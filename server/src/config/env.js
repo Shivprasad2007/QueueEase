@@ -22,6 +22,19 @@ const schema = z.object({
   DB_ADMIN_USER: z.string().optional(),
   DB_ADMIN_PASSWORD: z.string().optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  QR_SECRET: z.string().min(32, 'QR_SECRET must be at least 32 characters'),
+  QR_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(30, 'QR_TOKEN_TTL_SECONDS must be at least 30 seconds')
+    .max(86400, 'QR_TOKEN_TTL_SECONDS must not exceed 24 hours')
+    .default(300),
+  QR_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  QR_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   // Deprecated alias: prefer ACCESS_TOKEN_TTL. Kept so existing deployments do
   // not fail validation after upgrading.
   JWT_EXPIRES_IN: z.string().optional(),
@@ -33,6 +46,14 @@ const schema = z.object({
     .string()
     .regex(/^[+-]\d{2}:\d{2}$/, 'BUSINESS_TIMEZONE_OFFSET must look like +05:30 or -04:00')
     .default('+05:30'),
+}).superRefine((data, ctx) => {
+  if (data.QR_SECRET === data.JWT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['QR_SECRET'],
+      message: 'QR_SECRET must be different from JWT_SECRET.',
+    });
+  }
 });
 
 const parsed = schema.safeParse(process.env);

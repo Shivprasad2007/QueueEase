@@ -3,6 +3,7 @@ import * as queueService from '../services/queue.service.js';
 import * as analyticsService from '../services/analytics.service.js';
 import * as settingService from '../services/setting.service.js';
 import * as reportService from '../services/report.service.js';
+import * as feedbackService from '../services/feedback.service.js';
 
 export async function overview(_req, res) {
   const analytics = await analyticsService.getAnalytics(7);
@@ -89,6 +90,11 @@ export async function deleteCounter(req, res) {
 export async function setCounterStaff(req, res) {
   const counter = await adminService.setCounterStaff(req.params.id, req.body.staffIds);
   res.json({ success: true, message: 'Counter assignments updated.', data: { counter } });
+}
+
+export async function listFeedback(req, res) {
+  const data = await feedbackService.listAdminFeedback(req.query);
+  res.json({ success: true, data });
 }
 
 export async function listQueues(_req, res) {

@@ -20,6 +20,11 @@ import { forbidden } from './utils/errors.js';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
+// Access logs only need the request path. Stripping query strings ensures that
+// future query parameters (for example a QR reference) can never leak into
+// logs or log aggregation systems.
+morgan.token('url', (req) => String(req.originalUrl || req.url || '').split('?')[0]);
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
@@ -43,7 +48,13 @@ export function createApp() {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-    exposedHeaders: ['Content-Disposition', 'X-Request-Id'],
+    exposedHeaders: [
+      'Content-Disposition',
+      'X-Request-Id',
+      'RateLimit',
+      'RateLimit-Policy',
+      'Retry-After',
+    ],
   };
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));

@@ -1,4 +1,7 @@
 import * as queueService from '../services/queue.service.js';
+import { validateQrCode } from '../services/qrcode.service.js';
+import { validateTokenForScan } from '../services/qr.validation.service.js';
+import { AppError } from '../utils/errors.js';
 
 export async function overview(req, res) {
   const data = await queueService.getStaffOverview(req.user);
@@ -50,4 +53,18 @@ export async function complete(req, res) {
 export async function callAgain(req, res) {
   const data = await queueService.callAgainToken(req.user, req.params.id, req.body.counterId);
   res.json({ success: true, message: `Token ${data.label} called again.`, data });
+}
+
+export async function scanQr(req, res) {
+  const qrResult = validateQrCode(req.body.reference);
+  if (!qrResult.valid) {
+    throw new AppError(400, qrResult.error, qrResult.code);
+  }
+
+  const data = await validateTokenForScan(req.user, qrResult);
+  res.json({
+    success: true,
+    message: `Token ${data.token.label} verified.`,
+    data,
+  });
 }

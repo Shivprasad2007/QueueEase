@@ -24,3 +24,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>,
 );
+
+// Register the conservative PWA service worker in production builds only.
+// Development and E2E keep a clean, uncached module graph.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // PWA installation is an enhancement; failure never blocks the app.
+    });
+  });
+}

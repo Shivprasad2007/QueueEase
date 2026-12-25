@@ -2,7 +2,8 @@ import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as createClient } from 'socket.io-client';
 import { createSocketServer } from '../src/socket/index.js';
-import { DEMO, api, app, auth, login, resetRuntimeData } from './helpers.js';
+import { env } from '../src/config/env.js';
+import { DEMO, api, app, auth, login, registerCustomer, resetRuntimeData } from './helpers.js';
 
 function waitForEvent(emitter, event, timeout = 5000) {
   return new Promise((resolve, reject) => {
@@ -79,6 +80,22 @@ describe('Realtime Socket.IO channel', () => {
     }
   });
 
+  it('allows only configured origins on Socket.IO handshakes with credentials', async () => {
+    const allowedOrigin = env.CLIENT_ORIGIN.split(',')[0].trim();
+    const allowed = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`, {
+      headers: { Origin: allowedOrigin },
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(allowedOrigin);
+    expect(allowed.headers.get('access-control-allow-credentials')).toBe('true');
+
+    const untrusted = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    expect(untrusted.status).toBe(200);
+    expect(untrusted.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
   it('announces the authenticated identity and role', () => {
     expect(connectedPayload).toMatchObject({
       userId: customer.user.id,
@@ -129,5 +146,54 @@ describe('Realtime Socket.IO channel', () => {
       .set(auth(admin.token))
       .send({ status: 'OPEN' })
       .expect(200);
+  });
+
+  it('serves the public display namespace with minimal anonymous snapshots', async () => {
+    const displayCustomer = await registerCustomer({ name: 'Display Privacy Customer' });
+    const generated = await api
+      .post('/api/customer/tokens')
+      .set(auth(displayCustomer.token))
+      .send({ serviceId: general.id })
+      .expect(201);
+    const token = generated.body.data.token;
+
+    const displayClient = createClient(`${baseUrl}/public-display`, {
+      transports: ['websocket'],
+      reconnection: false,
+      autoConnect: false,
+    });
+
+    try {
+      const snapshotEvent = waitForEvent(displayClient, 'queue:snapshot');
+      displayClient.connect();
+      const snapshotPayload = await snapshotEvent;
+
+      const service = snapshotPayload.snapshot.services.find((entry) => entry.id === general.id);
+      expect(service).toBeTruthy();
+      expect(service.nextTokens.some((entry) => entry.label === token.label)).toBe(true);
+      expect(service.counters.length).toBeGreaterThan(0);
+
+      const serialized = JSON.stringify(snapshotPayload);
+      expect(serialized).not.toContain('Display Privacy Customer');
+      expect(serialized).not.toContain(displayCustomer.user.email);
+      expect(serialized).not.toContain(displayCustomer.user.phone);
+      expect(serialized).not.toMatch(/"customer"|"tokenId"|"email"|"phone"/i);
+
+      const updateEvent = waitForEvent(displayClient, 'queue:update');
+      await api
+        .post(`/api/customer/tokens/${token.id}/cancel`)
+        .set(auth(displayCustomer.token))
+        .expect(200);
+
+      const update = await updateEvent;
+      expect(update.type).toBe('QUEUE_UPDATE');
+      expect(update.reason).toBe('TOKEN_CANCELLED');
+      expect(update.snapshot.generatedAt).toBeTruthy();
+      const updatedService = update.snapshot.services.find((entry) => entry.id === general.id);
+      expect(updatedService.nextTokens.some((entry) => entry.label === token.label)).toBe(false);
+      expect(JSON.stringify(update)).not.toContain(displayCustomer.user.email);
+    } finally {
+      displayClient.disconnect();
+    }
   });
 });

@@ -30,6 +30,97 @@ function dateWhere(alias, from, to) {
 }
 
 export async function exportReport(type, { from, to }) {
+  if (type === 'feedback') {
+    const conditions = [];
+    const values = [];
+    if (from) {
+      conditions.push('DATE(f.created_at) >= ?');
+      values.push(from);
+    }
+    if (to) {
+      conditions.push('DATE(f.created_at) <= ?');
+      values.push(to);
+    }
+    const clause = conditions.length ? ` AND ${conditions.join(' AND ')}` : '';
+    const [rows] = await pool.query(
+      `SELECT t.token_label AS 'Token', s.service_name AS 'Service',
+              u.name AS 'Customer', u.email AS 'Email',
+              f.rating AS 'Rating', f.comment AS 'Comment',
+              DATE_FORMAT(f.created_at, '%Y-%m-%d %H:%i') AS 'Submitted at'
+       FROM token_feedback f
+       JOIN tokens t ON t.token_id = f.token_id
+       JOIN queues q ON q.queue_id = t.queue_id
+       JOIN services s ON s.service_id = q.service_id
+       JOIN users u ON u.user_id = f.customer_id
+       WHERE 1 = 1${clause}
+       ORDER BY f.created_at DESC, f.feedback_id DESC`,
+      values,
+    );
+    const headers = ['Token', 'Service', 'Customer', 'Email', 'Rating', 'Comment', 'Submitted at'];
+    return { filename: 'queueease-feedback.csv', csv: toCsv(headers, rows) };
+  }
+
+  if (type === 'staff-performance') {
+    const dateConditions = [];
+    const values = [];
+    if (from) {
+      dateConditions.push('q.queue_date >= ?');
+      values.push(from);
+    }
+    if (to) {
+      dateConditions.push('q.queue_date <= ?');
+      values.push(to);
+    }
+    const joinClause = dateConditions.length ? ` AND ${dateConditions.join(' AND ')}` : '';
+    const [rows] = await pool.query(
+      `SELECT u.name AS 'Staff',
+              COUNT(q.queue_id) AS 'Tokens called',
+              COALESCE(SUM(q.queue_id IS NOT NULL AND t.status = 'COMPLETED'), 0) AS 'Completed',
+              COALESCE(SUM(q.queue_id IS NOT NULL AND t.status = 'SKIPPED'), 0) AS 'Skipped',
+              COALESCE(ROUND(AVG(CASE WHEN q.queue_id IS NOT NULL AND t.completed_at IS NOT NULL AND t.called_at IS NOT NULL
+                    THEN TIMESTAMPDIFF(SECOND, t.called_at, t.completed_at) END) / 60, 1), 0) AS 'Avg service minutes',
+              COALESCE(ROUND(100 * SUM(q.queue_id IS NOT NULL AND t.status = 'COMPLETED') / NULLIF(COUNT(q.queue_id), 0), 1), 0) AS 'Completion %'
+       FROM users u
+       LEFT JOIN tokens t ON t.called_by = u.user_id
+       LEFT JOIN queues q ON q.queue_id = t.queue_id${joinClause}
+       WHERE u.role = 'STAFF'
+       GROUP BY u.user_id
+       ORDER BY u.name`,
+      values,
+    );
+    const headers = [
+      'Staff', 'Tokens called', 'Completed', 'Skipped', 'Avg service minutes', 'Completion %',
+    ];
+    return { filename: 'queueease-staff-performance.csv', csv: toCsv(headers, rows) };
+  }
+
+  if (type === 'daily-summary') {
+    const filters = dateWhere('q', from, to);
+    const [rows] = await pool.query(
+      `SELECT DATE_FORMAT(q.queue_date, '%Y-%m-%d') AS 'Date',
+              COUNT(*) AS 'Generated',
+              COALESCE(SUM(t.status = 'COMPLETED'), 0) AS 'Completed',
+              COALESCE(SUM(t.status = 'CANCELLED'), 0) AS 'Cancelled',
+              COALESCE(SUM(t.status = 'SKIPPED'), 0) AS 'Skipped',
+              COALESCE(ROUND(AVG(CASE WHEN t.called_at IS NOT NULL
+                    THEN TIMESTAMPDIFF(SECOND, t.created_at, t.called_at) END) / 60, 1), 0) AS 'Avg wait minutes',
+              COALESCE(ROUND(AVG(CASE WHEN t.completed_at IS NOT NULL AND t.called_at IS NOT NULL
+                    THEN TIMESTAMPDIFF(SECOND, t.called_at, t.completed_at) END) / 60, 1), 0) AS 'Avg service minutes',
+              COUNT(DISTINCT t.customer_id) AS 'Unique visitors'
+       FROM tokens t
+       JOIN queues q ON q.queue_id = t.queue_id
+       WHERE 1 = 1${filters.clause}
+       GROUP BY q.queue_date
+       ORDER BY q.queue_date DESC`,
+      filters.values,
+    );
+    const headers = [
+      'Date', 'Generated', 'Completed', 'Cancelled', 'Skipped',
+      'Avg wait minutes', 'Avg service minutes', 'Unique visitors',
+    ];
+    return { filename: 'queueease-daily-summary.csv', csv: toCsv(headers, rows) };
+  }
+
   if (type === 'tokens') {
     const filters = dateWhere('q', from, to);
     const [rows] = await pool.query(

@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { env } from '../config/env.js';
 import { authenticateToken, extractSocketToken } from '../middleware/auth.js';
 import { registerRealtime } from '../realtime.js';
+import { getPublicQueueDisplay } from '../services/public-display.service.js';
 
 export function createSocketServer(httpServer) {
   const allowedOrigins = env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
@@ -9,6 +10,7 @@ export function createSocketServer(httpServer) {
     cors: {
       origin: allowedOrigins,
       methods: ['GET', 'POST'],
+      credentials: true,
     },
     connectionStateRecovery: {
       maxDisconnectionDuration: 2 * 60 * 1000,
@@ -16,6 +18,8 @@ export function createSocketServer(httpServer) {
     },
   });
 
+  // Authenticated workspace channel (default namespace). Unchanged contract:
+  // no valid access token means no connection.
   io.use(async (socket, next) => {
     try {
       const token = extractSocketToken(socket);
@@ -40,6 +44,24 @@ export function createSocketServer(httpServer) {
     });
   });
 
-  registerRealtime(io);
+  // Separate anonymous namespace for waiting-area display boards. It carries
+  // only the minimal public snapshot (labels, counters, counts) and never
+  // exposes authenticated workspace events or customer PII.
+  const publicDisplay = io.of('/public-display');
+  publicDisplay.on('connection', async (socket) => {
+    try {
+      const snapshot = await getPublicQueueDisplay();
+      socket.emit('queue:snapshot', {
+        snapshot,
+        emittedAt: new Date().toISOString(),
+      });
+    } catch {
+      socket.emit('queue:unavailable', {
+        message: 'Queue updates are temporarily unavailable.',
+      });
+    }
+  });
+
+  registerRealtime(io, publicDisplay);
   return io;
 }

@@ -40,6 +40,9 @@ export default function PublicLayout() {
             <Link to="/#roles" className="text-sm font-medium text-ink-muted transition hover:text-ink">
               For teams
             </Link>
+            <Link to="/queue-display" className="text-sm font-medium text-ink-muted transition hover:text-ink">
+              Live display
+            </Link>
           </nav>
           <div className="hidden items-center gap-2 md:flex">
             {user ? (
@@ -74,6 +77,7 @@ export default function PublicLayout() {
                 ['Services', '/#services'],
                 ['How it works', '/#how-it-works'],
                 ['For teams', '/#roles'],
+                ['Live display', '/queue-display'],
               ].map(([label, href]) => (
                 <Link
                   key={label}
@@ -132,6 +136,9 @@ export default function PublicLayout() {
               </Link>
               <Link to="/register" className="hover:text-white">
                 Create account
+              </Link>
+              <Link to="/queue-display" className="hover:text-white">
+                Live queue display
               </Link>
             </div>
           </div>

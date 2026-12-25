@@ -51,6 +51,8 @@ router.put(
   asyncHandler(controller.setCounterStaff),
 );
 
+router.get('/feedback', validate({ query: schemas.feedbackQuery }), asyncHandler(controller.listFeedback));
+
 router.get('/queues', asyncHandler(controller.listQueues));
 router.patch(
   '/services/:id/queue-status',

@@ -44,6 +44,10 @@ jobs:
       DB_ADMIN_USER: root
       DB_ADMIN_PASSWORD: root
       JWT_SECRET: ci-only-secret-at-least-32-characters-long
+      QR_SECRET: ci-only-qr-secret-at-least-32-characters-long
+      QR_TOKEN_TTL_SECONDS: 300
+      QR_RATE_LIMIT_WINDOW_MS: 900000
+      QR_RATE_LIMIT_MAX: 60
       ACCESS_TOKEN_TTL: 15m
       REFRESH_TOKEN_TTL_DAYS: 30
       BCRYPT_ROUNDS: 4

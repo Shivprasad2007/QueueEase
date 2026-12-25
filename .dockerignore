@@ -1,15 +1,73 @@
+# Dependencies and build output
 node_modules
 **/node_modules
 client/dist
 **/dist
 coverage
 **/coverage
+
+# Version control and CI metadata
 .git
+.gitignore
 .github
+
+# Environment files and secrets at any depth
 .env
 .env.*
+**/.env
+**/.env.*
+server/.env
+server/.env.test
+# Example templates are safe and may be useful for documentation/debugging
 !.env.example
+!**/.env.example
+
+# TLS certificates and private keys
+certs
+**/certs
+*.pem
+**/*.pem
+*.key
+**/*.key
+*.crt
+**/*.crt
+*.p12
+**/*.p12
+*.pfx
+**/*.pfx
+*.jks
+**/*.jks
+*.der
+**/*.der
+
+# Local tooling, logs, temp folders and uploads
+.kilo
+**/.kilo
 *.log
+**/*.log
+logs
+**/logs
+audit-tmp
+phase4-tmp
+phase5-tmp
+backups
+**/backups
+tmp
+**/tmp
+.vscode
+.DS_Store
+Thumbs.db
+server/uploads
+
+# Tests and docs are not needed to build or run the production image
+e2e
+server/test
+test-results
+**/test-results
+playwright-report
+**/playwright-report
+blob-report
+**/blob-report
 UML_Diagrams
 docs
 KILO_REVIEW.md

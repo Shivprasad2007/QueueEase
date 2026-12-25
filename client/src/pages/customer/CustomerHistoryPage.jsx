@@ -7,6 +7,7 @@ import Segmented from '../../components/ui/Segmented.jsx';
 import { StatusBadge } from '../../components/ui/Badge.jsx';
 import { Alert, PageHeader } from '../../components/ui/Common.jsx';
 import TokenDetailModal from '../../components/domain/TokenDetailModal.jsx';
+import { StarRating } from '../../components/domain/TokenFeedback.jsx';
 import { api, getErrorMessage } from '../../lib/api.js';
 import { useAppConfig } from '../../context/AppConfigContext.jsx';
 import { useLiveData } from '../../hooks/useLiveData.js';
@@ -82,13 +83,24 @@ export default function CustomerHistoryPage() {
       ),
     },
     {
+      key: 'feedback',
+      label: 'Feedback',
+      render: (row) => {
+        if (row.feedback) return <StarRating value={row.feedback.rating} size="sm" />;
+        if (row.status === 'COMPLETED') {
+          return <span className="text-[11px] font-medium text-royal-700">Ready to rate</span>;
+        }
+        return <span className="text-[12px] text-ink-faint">—</span>;
+      },
+    },
+    {
       key: 'actions',
       label: '',
       headerClassName: 'text-right',
       className: 'text-right',
       render: (row) => (
         <Button variant="ghost" size="xs" onClick={() => setSelectedToken(row.id)}>
-          Details
+          {row.status === 'COMPLETED' && !row.feedback ? 'Rate / details' : 'Details'}
         </Button>
       ),
     },

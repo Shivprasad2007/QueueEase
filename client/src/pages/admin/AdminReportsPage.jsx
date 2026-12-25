@@ -5,6 +5,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  MessageSquareText,
   RefreshCw,
   Ticket,
   TriangleAlert,
@@ -51,6 +52,30 @@ const REPORTS = [
     icon: BriefcaseBusiness,
     dated: false,
     columns: 'Staff, email, phone, status, counters, tokens called, completed',
+  },
+  {
+    type: 'feedback',
+    title: 'Customer feedback',
+    description: 'Star ratings and optional comments submitted for completed tokens.',
+    icon: MessageSquareText,
+    dated: true,
+    columns: 'Token, service, customer, email, rating, comment, submitted at',
+  },
+  {
+    type: 'staff-performance',
+    title: 'Staff performance',
+    description: 'Tokens called, completed, skipped and average service time per staff member.',
+    icon: BriefcaseBusiness,
+    dated: true,
+    columns: 'Staff, tokens called, completed, skipped, avg service minutes, completion %',
+  },
+  {
+    type: 'daily-summary',
+    title: 'Daily summary',
+    description: 'Generated, completed, cancelled, skipped, wait and visitor totals per day.',
+    icon: CalendarRange,
+    dated: true,
+    columns: 'Date, generated, completed, cancelled, skipped, avg wait, avg service, unique visitors',
   },
 ];
 

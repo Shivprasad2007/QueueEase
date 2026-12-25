@@ -2,7 +2,9 @@ import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 
 export function notFoundHandler(req, _res, next) {
-  next(new AppError(404, `No API route matches ${req.method} ${req.originalUrl}.`, 'ROUTE_NOT_FOUND'));
+  // Use the path only: echoing the full original URL would reflect sensitive
+  // query parameters (such as legacy QR references) back to the caller.
+  next(new AppError(404, `No API route matches ${req.method} ${req.path}.`, 'ROUTE_NOT_FOUND'));
 }
 
 const SQL_STATE_PATTERN = /^[0-9A-Z]{5}$/;

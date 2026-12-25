@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/http.js';
 import * as controller from '../controllers/staff.controller.js';
 import { validate, schemas } from '../validation/schemas.js';
 import { authRequired, requireRole } from '../middleware/auth.js';
+import { qrRateLimiter } from '../middleware/rateLimit.js';
 
 const router = Router();
 
@@ -43,6 +44,13 @@ router.post(
   '/tokens/:id/call-again',
   validate({ params: schemas.idParam, body: schemas.counterTokenAction }),
   asyncHandler(controller.callAgain),
+);
+
+router.post(
+  '/qr/scan',
+  qrRateLimiter,
+  validate({ body: schemas.qrScanBody }),
+  asyncHandler(controller.scanQr),
 );
 
 export default router;

@@ -50,24 +50,29 @@ DB_ADMIN_USER=root
 DB_ADMIN_PASSWORD=<mysql-root-password>
 
 JWT_SECRET=<48-byte-random-hex>
+QR_SECRET=<different-48-byte-random-hex>
+QR_TOKEN_TTL_SECONDS=300
 ACCESS_TOKEN_TTL=15m
 REFRESH_TOKEN_TTL_DAYS=30
 BCRYPT_ROUNDS=10
+BUSINESS_TIMEZONE_OFFSET=+05:30
 ```
 
-Generate a secret:
+Generate independent secrets for `JWT_SECRET` and `QR_SECRET` (they must differ):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-Create the schema and demo data:
+Create the schema and demo data (development/local demo):
 
 ```bash
 npm run db:setup
-# or destructive:
+# or destructive: drops and recreates the database (never use against production):
 npm run db:reset
 ```
+
+When `NODE_ENV=production`, `setup-db.js` refuses `--reset` and refuses the demo seed unless `ALLOW_DEMO_SEED=true` is explicitly set. For production/hosted databases use `npm run db:migrate`, `npm run db:setup:minimal` and `npm run db:create-admin` instead.
 
 Run both apps:
 
@@ -117,6 +122,10 @@ Expected:
 ```json
 { "success": true, "data": { "status": "ok", "database": "connected" } }
 ```
+
+`/api/health` and `/api/ready` both check MySQL connectivity with `SELECT 1` and return HTTP 503 when the database is unreachable. A healthy response does not prove migrations have been applied; run `npm run db:migrate:status` (or the migration step below) as part of deployment.
+
+For a single-instance Railway deployment of this repository, see `docs/RAILWAY_DEPLOYMENT.md`.
 
 ---
 
@@ -173,6 +182,8 @@ server {
 Set `CLIENT_ORIGIN=https://queueease.example.com` so CORS and Socket.IO accept the production origin.
 
 > The Node app sets `trust proxy`, so client IPs and rate limiting work correctly behind Nginx.
+>
+> QR generation and staff scan limits (`QR_RATE_LIMIT_WINDOW_MS`, `QR_RATE_LIMIT_MAX`) are tracked per authenticated account in an in-process store. This matches the supported single Node process architecture. If the API is ever horizontally scaled, replace the QR limiter store with a shared store (for example Redis) alongside the Socket.IO Redis adapter/sticky-session setup; otherwise each process enforces an independent bucket.
 
 ---
 
@@ -249,7 +260,7 @@ mysql -u root -p queueease < queueease-2026-11-30.sql
 npm run db:reset
 ```
 
-Never run `db:reset` against production.
+Never run `db:reset` against production. Under `NODE_ENV=production`, `setup-db.js` refuses `--reset` before opening a connection, and the demo seed is refused unless `ALLOW_DEMO_SEED=true` is explicitly set for a disposable demo environment.
 
 ---
 
@@ -267,11 +278,17 @@ Never run `db:reset` against production.
 | `DB_PASSWORD` | yes | may be empty for a local root-only setup |
 | `DB_ADMIN_USER` | setup only | defaults to `DB_USER` |
 | `DB_ADMIN_PASSWORD` | setup only | defaults to `DB_PASSWORD` |
+| `QR_SECRET` | yes | at least 32 characters; must be independent from `JWT_SECRET` |
+| `QR_TOKEN_TTL_SECONDS` | no | default `300`; 30-86400 |
+| `QR_RATE_LIMIT_WINDOW_MS` | no | default `900000` |
+| `QR_RATE_LIMIT_MAX` | no | default `60` |
 | `JWT_SECRET` | yes | ≥32 characters; use 48 random bytes hex |
 | `ACCESS_TOKEN_TTL` | no | default `15m`; short-lived access token |
 | `REFRESH_TOKEN_TTL_DAYS` | no | default `30`; refresh session lifetime |
 | `COOKIE_SECURE` | no | defaults to `true` in production; set `false` only for local HTTP smoke tests |
 | `BCRYPT_ROUNDS` | no | 4–15, default 10 |
+| `BUSINESS_TIMEZONE_OFFSET` | no | default `+05:30`; fixed MySQL session offset |
+| `ALLOW_DEMO_SEED` | no | default unset/false; explicit demo-only opt-in, never set in production |
 
 Configuration is validated at startup; the process refuses to boot with missing or malformed values.
 
@@ -298,8 +315,10 @@ The global setup drops, recreates and seeds `queueease_test`. The helper guard a
 
 ## 9. Production hardening checklist
 
-- [ ] Replace all seeded demo accounts and passwords.
-- [ ] Generate a unique `JWT_SECRET`; store it in a secret manager, not source control.
+- [ ] Replace all seeded demo accounts and passwords; never enable `SEED_PROFILE=demo`/`ALLOW_DEMO_SEED=true` on a public host.
+- [ ] Use `db:migrate` / `db:setup:minimal` + `db:create-admin` for production; never run `db:reset`.
+- [ ] Generate unique `JWT_SECRET` and `QR_SECRET` (different values); store them in a secret manager, not source control.
+- [ ] Run exactly one API instance unless a shared Socket.IO adapter and rate-limit store are added.
 - [ ] Use a dedicated least-privilege MySQL user for the API.
 - [ ] Enable TLS and redirect HTTP → HTTPS.
 - [ ] Set `CLIENT_ORIGIN` to the exact production origin(s).

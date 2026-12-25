@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { pool } from '../src/config/db.js';
+import { resetQrRateLimiter } from '../src/middleware/rateLimit.js';
 
 if (!/test/i.test(env.DB_NAME)) {
   throw new Error(`Refusing to run destructive tests against "${env.DB_NAME}". Use NODE_ENV=test.`);
@@ -55,8 +56,9 @@ export async function getServices(token) {
 }
 
 export async function resetRuntimeData() {
+  await resetQrRateLimiter();
   await pool.query('SET FOREIGN_KEY_CHECKS = 0');
-  for (const table of ['notifications', 'token_history', 'tokens', 'queues']) {
+  for (const table of ['token_feedback', 'token_scans', 'notifications', 'token_history', 'tokens', 'queues']) {
     await pool.query(`TRUNCATE TABLE \`${table}\``);
   }
   await pool.query('SET FOREIGN_KEY_CHECKS = 1');

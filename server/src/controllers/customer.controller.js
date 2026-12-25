@@ -1,5 +1,6 @@
 import * as queueService from '../services/queue.service.js';
 import * as notificationService from '../services/notification.service.js';
+import * as feedbackService from '../services/feedback.service.js';
 
 export async function overview(req, res) {
   const data = await queueService.getCustomerOverview(req.user.user_id);
@@ -57,6 +58,19 @@ export async function cancelToken(req, res) {
     success: true,
     message: `Token ${result.label} cancelled.`,
     data: { token: result.token },
+  });
+}
+
+export async function submitFeedback(req, res) {
+  const result = await feedbackService.submitFeedback(
+    req.user.user_id,
+    req.params.id,
+    req.body,
+  );
+  res.status(201).json({
+    success: true,
+    message: `Thank you for rating token ${result.tokenLabel}.`,
+    data: { feedback: result.feedback },
   });
 }
 

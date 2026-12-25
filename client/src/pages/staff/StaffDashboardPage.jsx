@@ -7,6 +7,7 @@ import {
   ListOrdered,
   MonitorCog,
   PhoneCall,
+  QrCode,
   RefreshCw,
   RotateCcw,
   SkipForward,
@@ -138,6 +139,9 @@ export default function StaffDashboardPage() {
             <div className="hidden rounded-full border border-slate-200 bg-white px-2.5 py-1.5 sm:block">
               <LiveDot connected={connected} />
             </div>
+            <Link to="/app/staff/scan" className={buttonStyles('secondary', 'md')}>
+              <QrCode className="h-4 w-4" /> Scan QR
+            </Link>
             <Button variant="secondary" onClick={refresh} loading={refreshing}>
               <RefreshCw className="h-4 w-4" /> Refresh
             </Button>

@@ -1,12 +1,46 @@
+# Dependencies and build output
 node_modules/
 dist/
+coverage/
+
+# Environment files (never commit real secrets)
+# .env.* covers .env.production, .env.staging, .env.test, etc.
 .env
-.env.test
+.env.*
+!.env.example
+!**/.env.example
 .env.local
 .env.*.local
+
+# Local development TLS certificates and private keys (never commit)
+certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.der
+
+# Local logs and temporary artifacts
 *.log
-coverage/
+logs/
+audit-tmp/
+phase4-tmp/
+phase5-tmp/
 backups/
+tmp/
+
+# Generated test and tooling artifacts
+test-results/
+playwright-report/
+blob-report/
+e2e/results/
+e2e/results/.last-run.json
+
+# Local tooling, editor and OS files
+.kilo/
 .vscode/
 .DS_Store
+Thumbs.db
 server/uploads/

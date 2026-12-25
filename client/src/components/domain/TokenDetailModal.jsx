@@ -15,6 +15,8 @@ import { Alert, Spinner } from '../ui/Common.jsx';
 import { api, getErrorMessage } from '../../lib/api.js';
 import { formatDateTime, formatDate } from '../../lib/format.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import QRCodeDisplay from './QRCodeDisplay.jsx';
+import TokenFeedbackPanel from './TokenFeedback.jsx';
 
 export default function TokenDetailModal({
   open,
@@ -139,6 +141,43 @@ export default function TokenDetailModal({
               )}
             </div>
           </div>
+
+          {/* QR code section - only shown for eligible (scannable) tokens */}
+          {scope === 'customer' && ['WAITING', 'CALLED'].includes(token.status) && (
+            <div className="rounded-2xl border border-slate-200 bg-surface-25 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-navy-900">Your QR token</p>
+                  <p className="text-[11px] text-ink-soft">
+                    Show this code at the counter, or download it and present it later.
+                  </p>
+                </div>
+                <StatusBadge status={token.status} />
+              </div>
+              <div className="mt-3">
+                <QRCodeDisplay
+                  tokenId={token.id}
+                  tokenLabel={token.label}
+                  serviceName={token.service.name}
+                  queueDate={token.queue.date}
+                  generatedAt={token.createdAt}
+                  status={token.status}
+                  size={224}
+                />
+              </div>
+            </div>
+          )}
+
+          <TokenFeedbackPanel
+            token={token}
+            readOnly={scope !== 'customer'}
+            onSubmitted={(feedback) => {
+              setData((current) =>
+                current ? { ...current, token: { ...current.token, feedback } } : current,
+              );
+              onChanged?.();
+            }}
+          />
 
           <div>
             <h3 className="text-sm font-semibold text-navy-900">Status timeline</h3>

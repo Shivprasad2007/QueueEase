@@ -10,6 +10,23 @@ const minimalSeed = process.argv.includes('--minimal');
 const dbName = env.DB_NAME;
 const adminUser = env.DB_ADMIN_USER || env.DB_USER;
 const adminPassword = env.DB_ADMIN_PASSWORD ?? env.DB_PASSWORD;
+const demoSeed = !skipSeed && !minimalSeed;
+const allowDemoSeed = process.env.ALLOW_DEMO_SEED === 'true';
+
+// Production safety: never drop/recreate the database and never apply the
+// public demo seed unless an operator explicitly opts in for a disposable
+// demo environment. Guard before opening any connection.
+if (reset && env.isProduction) {
+  console.error('Refusing to reset database: --reset is disabled when NODE_ENV=production.');
+  process.exit(1);
+}
+
+if (demoSeed && env.isProduction && !allowDemoSeed) {
+  console.error(
+    'Refusing to seed demo users in production. Use --minimal or --no-seed, or set ALLOW_DEMO_SEED=true only for a disposable demo stack.',
+  );
+  process.exit(1);
+}
 
 // Defence in depth: a destructive reset under NODE_ENV=test must only ever
 // target a dedicated test database. env.js falls back to server/.env when

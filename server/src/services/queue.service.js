@@ -2,7 +2,8 @@ import { pool, withTransaction } from '../config/db.js';
 import { conflict, forbidden, notFound } from '../utils/errors.js';
 import { createNotification, deliverNotification } from './notification.service.js';
 import { getBooleanSetting } from './setting.service.js';
-import { emitQueueUpdate } from '../realtime.js';
+import { emitQueueUpdate, emitPublicQueueUpdate } from '../realtime.js';
+import { getPublicQueueDisplay } from './public-display.service.js';
 
 export const TOKEN_SELECT = `
   SELECT t.token_id, t.queue_id, t.token_number, t.token_label, t.customer_id, t.status,
@@ -11,13 +12,16 @@ export const TOKEN_SELECT = `
          DATE_FORMAT(q.queue_date, '%Y-%m-%d') AS queue_date, q.status AS queue_status,
          s.service_id, s.service_name, s.prefix, s.avg_service_minutes,
          u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
-         cb.name AS called_by_name, c.counter_name
+         cb.name AS called_by_name, c.counter_name,
+         tf.feedback_id, tf.rating AS feedback_rating, tf.comment AS feedback_comment,
+         tf.created_at AS feedback_created_at
   FROM tokens t
   JOIN queues q ON q.queue_id = t.queue_id
   JOIN services s ON s.service_id = q.service_id
   JOIN users u ON u.user_id = t.customer_id
   LEFT JOIN users cb ON cb.user_id = t.called_by
   LEFT JOIN counters c ON c.counter_id = t.serving_counter_id
+  LEFT JOIN token_feedback tf ON tf.token_id = t.token_id
 `;
 
 async function q(executor, sql, params = []) {
@@ -65,6 +69,14 @@ export function serializeToken(row) {
       ? { id: Number(row.serving_counter_id), name: row.counter_name }
       : null,
     calledBy: row.called_by ? { id: Number(row.called_by), name: row.called_by_name } : null,
+    feedback: row.feedback_id
+      ? {
+          id: Number(row.feedback_id),
+          rating: Number(row.feedback_rating),
+          comment: row.feedback_comment || null,
+          createdAt: row.feedback_created_at,
+        }
+      : null,
   };
 }
 
@@ -247,6 +259,12 @@ export async function broadcastQueue(queueId, reason, executor = pool) {
   try {
     const payload = await getQueueForRealtime(queueId, reason, executor);
     emitQueueUpdate(payload);
+    try {
+      const snapshot = await getPublicQueueDisplay(executor);
+      emitPublicQueueUpdate({ type: 'QUEUE_UPDATE', reason, snapshot });
+    } catch {
+      // Public display delivery must never break queue operations.
+    }
     return payload;
   } catch {
     return null;

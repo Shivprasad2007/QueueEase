@@ -42,13 +42,21 @@ services:
       DB_ADMIN_USER: root
       DB_ADMIN_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a random value of at least 32 characters}
+      QR_SECRET: ${QR_SECRET:?Set QR_SECRET to an independent random value of at least 32 characters}
+      QR_TOKEN_TTL_SECONDS: ${QR_TOKEN_TTL_SECONDS:-300}
+      QR_RATE_LIMIT_WINDOW_MS: ${QR_RATE_LIMIT_WINDOW_MS:-900000}
+      QR_RATE_LIMIT_MAX: ${QR_RATE_LIMIT_MAX:-60}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
       BUSINESS_TIMEZONE_OFFSET: ${BUSINESS_TIMEZONE_OFFSET:-+05:30}
       RUN_DB_SETUP: ${RUN_DB_SETUP:-true}
-      SEED_PROFILE: ${SEED_PROFILE:-demo}
+      # Safe default: minimal settings-only seed (no demo users, no reset).
+      # For local demo data explicitly set SEED_PROFILE=demo and
+      # ALLOW_DEMO_SEED=true in the root .env file.
+      SEED_PROFILE: ${SEED_PROFILE:-minimal}
+      ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
     ports:
       - "4000:4000"
     healthcheck:

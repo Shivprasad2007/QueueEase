@@ -22,10 +22,9 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   // Timeouts accommodate a cold Vite dev server: on Windows the first
-  // transform of a lazy route module (e.g. the admin dashboard, which pulls
-  // in the charts bundle) was measured at ~8s, exceeding Playwright's
-  // default 5s expect timeout and failing otherwise-correct logins.
-  // Assertions are unchanged — only the wait allowance is larger.
+  // transform of the app (and the lazy staff QR scanner bundle) can exceed
+  // Playwright's default timeout. Assertions are unchanged — only the wait
+  // allowance is larger.
   timeout: 60 * 1000,
   expect: { timeout: 20 * 1000 },
   use: {
@@ -34,7 +33,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     actionTimeout: 10000,
-    navigationTimeout: 30000,
+    navigationTimeout: 60000,
   },
 
   projects: [

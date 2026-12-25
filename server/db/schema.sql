@@ -23,6 +23,27 @@ CREATE TABLE IF NOT EXISTS users (
   CONSTRAINT chk_users_phone CHECK (CHAR_LENGTH(phone) >= 7)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  token_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  family_id CHAR(36) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  user_agent VARCHAR(255) NOT NULL DEFAULT '',
+  ip_address VARCHAR(64) NOT NULL DEFAULT '',
+  expires_at DATETIME NOT NULL,
+  revoked_at DATETIME NULL,
+  replaced_by_hash CHAR(64) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME NULL,
+  PRIMARY KEY (token_id),
+  UNIQUE KEY uq_refresh_tokens_hash (token_hash),
+  KEY idx_refresh_tokens_family (family_id, revoked_at),
+  KEY idx_refresh_tokens_user (user_id, revoked_at),
+  KEY idx_refresh_tokens_expiry (expires_at),
+  CONSTRAINT fk_refresh_tokens_user
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS services (
   service_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   service_name VARCHAR(120) NOT NULL,
@@ -116,6 +137,30 @@ CREATE TABLE IF NOT EXISTS tokens (
     ON UPDATE RESTRICT ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS token_scans (
+  scan_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  token_id INT UNSIGNED NOT NULL,
+  scanned_by INT UNSIGNED NOT NULL,
+  nonce CHAR(32) NULL,
+  result ENUM('SUCCESS', 'FAILURE') NOT NULL,
+  failure_reason VARCHAR(64) NULL,
+  scanned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  success_guard TINYINT UNSIGNED GENERATED ALWAYS AS (
+    CASE WHEN result = 'SUCCESS' THEN 1 ELSE NULL END
+  ) STORED,
+  PRIMARY KEY (scan_id),
+  UNIQUE KEY uq_token_scans_success_token (token_id, success_guard),
+  UNIQUE KEY uq_token_scans_success_nonce (nonce, success_guard),
+  KEY idx_token_scans_token_time (token_id, scanned_at),
+  KEY idx_token_scans_by_time (scanned_by, scanned_at),
+  CONSTRAINT fk_token_scans_token
+    FOREIGN KEY (token_id) REFERENCES tokens (token_id)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_token_scans_user
+    FOREIGN KEY (scanned_by) REFERENCES users (user_id)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS token_history (
   history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   token_id INT UNSIGNED NOT NULL,
@@ -150,6 +195,26 @@ CREATE TABLE IF NOT EXISTS notifications (
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_notifications_token FOREIGN KEY (token_id) REFERENCES tokens (token_id)
     ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS token_feedback (
+  feedback_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  token_id INT UNSIGNED NOT NULL,
+  customer_id INT UNSIGNED NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  comment VARCHAR(1000) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (feedback_id),
+  UNIQUE KEY uq_feedback_token (token_id),
+  KEY idx_feedback_customer_created (customer_id, created_at),
+  KEY idx_feedback_rating_created (rating, created_at),
+  KEY idx_feedback_created (created_at),
+  CONSTRAINT chk_feedback_rating CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT fk_feedback_token FOREIGN KEY (token_id) REFERENCES tokens (token_id)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_feedback_customer FOREIGN KEY (customer_id) REFERENCES users (user_id)
+    ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS system_settings (

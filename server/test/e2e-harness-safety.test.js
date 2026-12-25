@@ -142,3 +142,43 @@ describe('E2E harness safety: setup-db reset guard', () => {
     );
   });
 });
+
+describe('production setup-db safety', () => {
+  function runSetupDb(args, envOverrides = {}) {
+    try {
+      execFileSync(process.execPath, [setupDbPath, ...args], {
+        cwd: serverRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+          DB_NAME: 'queueease_test',
+          DB_PORT: '1',
+          ALLOW_DEMO_SEED: 'false',
+          ...envOverrides,
+        },
+      });
+      return null;
+    } catch (error) {
+      return error;
+    }
+  }
+
+  it('refuses --reset under NODE_ENV=production before connecting', () => {
+    const failure = runSetupDb(['--reset']);
+    expect(failure, 'setup-db must refuse --reset in production').toBeTruthy();
+    expect(failure.status).toBe(1);
+    expect(`${failure.stdout ?? ''}${failure.stderr ?? ''}`).toMatch(
+      /Refusing to reset database: --reset is disabled when NODE_ENV=production/,
+    );
+  });
+
+  it('refuses the default demo seed under NODE_ENV=production before connecting', () => {
+    const failure = runSetupDb([]);
+    expect(failure, 'setup-db must refuse demo seeding in production by default').toBeTruthy();
+    expect(failure.status).toBe(1);
+    expect(`${failure.stdout ?? ''}${failure.stderr ?? ''}`).toMatch(
+      /Refusing to seed demo users in production/,
+    );
+  });
+});

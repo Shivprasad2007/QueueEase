@@ -30,6 +30,11 @@ router.post(
   validate({ params: schemas.idParam }),
   asyncHandler(controller.cancelToken),
 );
+router.post(
+  '/tokens/:id/feedback',
+  validate({ params: schemas.idParam, body: schemas.feedbackCreate }),
+  asyncHandler(controller.submitFeedback),
+);
 
 router.get(
   '/notifications',

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import DashboardLayout from './components/layout/DashboardLayout.jsx';
@@ -24,9 +25,14 @@ import AdminUsersPage from './pages/admin/AdminUsersPage.jsx';
 import AdminServicesPage from './pages/admin/AdminServicesPage.jsx';
 import AdminCountersPage from './pages/admin/AdminCountersPage.jsx';
 import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage.jsx';
+import AdminFeedbackPage from './pages/admin/AdminFeedbackPage.jsx';
 import AdminReportsPage from './pages/admin/AdminReportsPage.jsx';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx';
 import ProfilePage from './pages/shared/ProfilePage.jsx';
+import QueueDisplayPage from './pages/public/QueueDisplayPage.jsx';
+import { Spinner } from './components/ui/Common.jsx';
+
+const StaffScanPage = lazy(() => import('./pages/staff/StaffScanPage.jsx'));
 
 export default function App() {
   return (
@@ -36,6 +42,8 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
       </Route>
+
+      <Route path="queue-display" element={<QueueDisplayPage />} />
 
       <Route path="unauthorized" element={<UnauthorizedPage />} />
 
@@ -52,6 +60,24 @@ export default function App() {
 
           <Route element={<RoleGate roles={['STAFF']} />}>
             <Route path="staff/dashboard" element={<StaffDashboardPage />} />
+            <Route
+              path="staff/scan"
+              element={
+                <Suspense
+                  fallback={
+                    <div
+                      className="flex min-h-[40vh] items-center justify-center"
+                      role="status"
+                      aria-label="Loading QR scanner"
+                    >
+                      <Spinner className="h-6 w-6 text-royal-700" />
+                    </div>
+                  }
+                >
+                  <StaffScanPage />
+                </Suspense>
+              }
+            />
             <Route path="staff/counters" element={<StaffCountersPage />} />
             <Route path="staff/profile" element={<ProfilePage />} />
           </Route>
@@ -65,6 +91,7 @@ export default function App() {
             <Route path="admin/services" element={<AdminServicesPage />} />
             <Route path="admin/counters" element={<AdminCountersPage />} />
             <Route path="admin/analytics" element={<AdminAnalyticsPage />} />
+            <Route path="admin/feedback" element={<AdminFeedbackPage />} />
             <Route path="admin/reports" element={<AdminReportsPage />} />
             <Route path="admin/settings" element={<AdminSettingsPage />} />
             <Route path="admin/profile" element={<ProfilePage />} />

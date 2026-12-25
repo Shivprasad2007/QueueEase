@@ -112,23 +112,38 @@ test.describe('Customer journey', () => {
   });
 
   test('customer can cancel an eligible (WAITING) token', async ({ page }) => {
-    await page.goto('/login');
-    await page.fill('input[name="email"]', DEMO_CUSTOMER.email);
-    await page.fill('input[name="password"]', DEMO_CUSTOMER.password);
-    await page.click('button:has-text("Sign in")');
+    // Register a dedicated customer and create a token so this test never
+    // depends on whether shared demo data happens to have a waiting token.
+    await registerAndLogin(page, uniqueEmail());
+
+    await page.click('a:has-text("Services")');
+    await expect(page).toHaveURL(/\/app\/customer\/services/);
+    await page.waitForSelector('text=General Inquiry', { timeout: 10000 });
+
+    await page.locator('button:has-text("Generate token")').first().click();
+    const confirmDialog = page.getByRole('dialog');
+    await expect(confirmDialog.getByText('Confirm your token')).toBeVisible();
+    await confirmDialog.getByRole('button', { name: 'Generate token' }).click();
+
+    // The freshly generated token opens in its detail modal; close it and
+    // cancel from the dashboard's active-token card.
+    const detailDialog = page.getByRole('dialog', { name: /Token (GEN|ACC|BIL|TEC)-/ });
+    await expect(detailDialog).toBeVisible({ timeout: 10000 });
+    await detailDialog.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(detailDialog).toBeHidden();
+
+    await page.click('a:has-text("Overview")');
     await expect(page).toHaveURL(/\/app\/customer\/dashboard/);
+    await expect(page.getByText('Active tokens').first()).toBeVisible();
+    await expect(page.getByText(/Position|Now calling/).first()).toBeVisible();
 
-    await page.waitForSelector('text=Active tokens', { timeout: 10000 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+    const cancelDialog = page.getByRole('dialog');
+    await expect(cancelDialog).toContainText('Cancel token');
+    await cancelDialog.getByRole('button', { name: 'Cancel token', exact: true }).click();
 
-    const cancelButton = page.locator('button:has-text("Cancel")').first();
-    if (await cancelButton.isVisible()) {
-      await cancelButton.click();
-      await expect(page.locator('text=/Cancel token/')).toBeVisible();
-      await page.click('button:has-text("Cancel token")');
-      await expect(page.locator('text=Token cancelled')).toBeVisible();
-    } else {
-      test.skip(true, 'No active waiting token available to cancel');
-    }
+    await expect(page.getByText('Token cancelled', { exact: true })).toBeVisible();
+    await expect(page.getByText('No active tokens')).toBeVisible();
   });
 
   test('customer can view token history', async ({ page }) => {

@@ -22,6 +22,11 @@ const optionalDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format.')
   .optional();
 const booleanish = z.union([z.boolean(), z.enum(['true', 'false'])]).transform((v) => v === true || v === 'true');
+const qrReference = z
+  .string({ error: 'QR reference must be a string.' })
+  .trim()
+  .min(1, 'QR reference is required.')
+  .max(1024, 'QR reference is too long.');
 
 export const schemas = {
   idParam: z.object({ id }),
@@ -54,6 +59,9 @@ export const schemas = {
   }),
 
   counterTokenAction: z.object({ counterId: id }),
+
+  qrTokenParam: z.object({ tokenId: id }),
+  qrScanBody: z.object({ reference: qrReference }),
 
   serviceCreate: z.object({
     serviceName: z.string().trim().min(2).max(120),
@@ -96,6 +104,26 @@ export const schemas = {
     })
     .partial()
     .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update.' }),
+  feedbackCreate: z.object({
+    rating: z.coerce
+      .number()
+      .int('Rating must be a whole number from 1 to 5.')
+      .min(1, 'Rating must be between 1 and 5 stars.')
+      .max(5, 'Rating must be between 1 and 5 stars.'),
+    comment: z
+      .string()
+      .trim()
+      .max(1000, 'Comment must be at most 1000 characters.')
+      .optional(),
+  }),
+  feedbackQuery: z.object({
+    rating: z.coerce.number().int().min(1).max(5).optional(),
+    serviceId: id.optional(),
+    search: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().positive().optional(),
+  }),
+
   counterAvailability: z.object({ isAvailable: z.boolean() }),
   counterStaff: z.object({ staffIds: z.array(id).max(50) }),
 
@@ -132,7 +160,9 @@ export const schemas = {
     range: z.enum(['7', '30', '90']).optional().default('7'),
   }),
   reportQuery: z.object({
-    type: z.enum(['tokens', 'services', 'customers', 'staff']).default('tokens'),
+    type: z
+      .enum(['tokens', 'services', 'customers', 'staff', 'feedback', 'staff-performance', 'daily-summary'])
+      .default('tokens'),
     from: optionalDate,
     to: optionalDate,
   }),
