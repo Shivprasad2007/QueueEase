@@ -7,7 +7,7 @@ export default function Logo({ to = '/', variant = 'dark', compact = false, clas
     <Link
       to={to}
       className={cn('inline-flex items-center gap-2.5', className)}
-      aria-label="QueueEase home"
+      aria-label="SmartQueue home"
     >
       <span
         className={cn(
@@ -25,7 +25,7 @@ export default function Logo({ to = '/', variant = 'dark', compact = false, clas
       </span>
       {!compact && (
         <span className={cn('text-[19px] font-semibold tracking-[-0.035em]', isLight ? 'text-white' : 'text-navy-900')}>
-          Queue<span className={isLight ? 'text-royal-200' : 'text-royal-600'}>Ease</span>
+          Smart<span className={isLight ? 'text-royal-200' : 'text-royal-600'}>Queue</span>
         </span>
       )}
     </Link>
