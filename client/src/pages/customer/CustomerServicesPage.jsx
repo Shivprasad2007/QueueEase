@@ -87,7 +87,7 @@ export default function CustomerServicesPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Digital tokens"
-        title="servies Option"
+        title="Servies_Option"
         description="Live queue counts and estimated waits are calculated from today’s actual service data."
         actions={
           <>
